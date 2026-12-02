@@ -3,17 +3,26 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ProductsPage from "./page";
 
-const catalogMocks = vi.hoisted(() => ({ getPartTypes: vi.fn(), getPartTypeGroups: vi.fn(), getCatalogCategories: vi.fn() }));
+const catalogMocks = vi.hoisted(() => ({ getPartTypes: vi.fn(), getPartTypeGroups: vi.fn(), getCatalogCategories: vi.fn(), getProducts: vi.fn() }));
 vi.mock("@/lib/catalog", () => catalogMocks);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/components/catalog/PartTypeCard", () => ({ PartTypeCard: ({ item }: { item: { name: string } }) => <div>{item.name}</div> }));
+vi.mock("@/components/catalog/ProductCard", () => ({ ProductCard: ({ product }: { product: { name: string } }) => <div>{product.name}</div> }));
 
 beforeEach(() => {
   catalogMocks.getPartTypes.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 24 });
   catalogMocks.getPartTypeGroups.mockResolvedValue([]);
   catalogMocks.getCatalogCategories.mockResolvedValue([]);
+  catalogMocks.getProducts.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 24 });
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
+
+it("shows products published by an administrator in the catalog", async () => {
+  catalogMocks.getProducts.mockResolvedValue({ items: [{ id: "p1", name: "Produto publicado" }], total: 1, page: 1, pageSize: 24 });
+  render(await ProductsPage({ searchParams: Promise.resolve({ q: "produto" }) }));
+  expect(screen.getByText("Produto publicado")).toBeTruthy();
+  expect((catalogMocks.getProducts.mock.calls[0][0] as URLSearchParams).get("q")).toBe("produto");
+});
 
 it("shows cataloged parts and forwards the search and group filters", async () => {
   catalogMocks.getPartTypes.mockResolvedValue({ items: [{ id: "1", name: "Filtro de óleo" }], total: 1, page: 1, pageSize: 24 });

@@ -58,6 +58,7 @@ public sealed class Product
     public decimal? WidthCm { get; set; }
     public decimal? LengthCm { get; set; }
     public bool Published { get; set; }
+    public bool Inactive { get; set; }
     public bool CatalogVisible { get; set; }
     public string[] VehicleFamilies { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

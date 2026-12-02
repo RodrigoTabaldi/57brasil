@@ -235,6 +235,36 @@ namespace Brasil57.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BuyerAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BuyerName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BuyerPhone")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingCep")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingStreet")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingComplement")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingNeighborhood")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingCity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingState")
+                        .HasColumnType("text");
+
                     b.Property<string>("BuyerEmail")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -622,6 +652,9 @@ namespace Brasil57.Infrastructure.Migrations
                     b.Property<string>("PriceSourceReference")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("Inactive")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("Published")
                         .HasColumnType("boolean");

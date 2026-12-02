@@ -102,11 +102,33 @@ public sealed class AdminProductPublishingTests
             priceSourceReference = "Tabela de preços 4", stockSourceReference = "Nota fiscal 123" };
         Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Post, "/api/v1/admin/products", Input(placeholderBrandId))).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await Send(client, HttpMethod.Post, "/api/v1/admin/products", Input(realBrandId))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(client, HttpMethod.Post, "/api/v1/admin/products", Input(realBrandId))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(client, HttpMethod.Post, "/api/v1/admin/products", new { name = "Duplicado", slug = $"other-{Guid.NewGuid():N}", sku = sku.ToLowerInvariant(), categoryId, brandId = realBrandId, price = 0m, stock = 0, published = false })).StatusCode);
 
         await using var verifyScope = factory.Services.CreateAsyncScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<StoreDbContext>();
         var product = await verifyDb.Products.AsNoTracking().SingleAsync(x => x.Sku == sku);
         var path = $"/api/v1/admin/products/{product.Id}";
+        Assert.Equal(HttpStatusCode.Created, (await Send(client, HttpMethod.Post, $"{path}/images", new { url = "https://example.test/foto.jpg", altText = "Foto da peça", sortOrder = 0 })).StatusCode);
+        using (var catalog = await client.GetAsync($"/api/v1/products/{product.Slug}"))
+        {
+            Assert.Equal(HttpStatusCode.OK, catalog.StatusCode);
+            Assert.Contains("https://example.test/foto.jpg", await catalog.Content.ReadAsStringAsync());
+        }
+        var order = new Order { CartId = Guid.NewGuid(), IdempotencyKey = Guid.NewGuid().ToString("N"), RequestHash = new string('A', 64), BuyerEmail = "comprador@example.test", ShippingAddress = "Rua A, 123", Status = OrderStatus.Paid, PaidAt = DateTimeOffset.UtcNow, ItemsTotal = 10m, Items = [new OrderItem { ProductId = product.Id, Sku = product.Sku, Name = product.Name, Quantity = 1, UnitPrice = 10m }] };
+        verifyDb.Orders.Add(order);
+        var pendingOrder = new Order { CartId = Guid.NewGuid(), IdempotencyKey = Guid.NewGuid().ToString("N"), RequestHash = new string('B', 64), BuyerEmail = "pendente@example.test", BuyerName = "Nome histórico", BuyerPhone = "11999999999", ShippingCep = "01001000", ShippingStreet = "Rua B", ShippingNumber = "15", ShippingNeighborhood = "Centro", ShippingCity = "São Paulo", ShippingState = "SP", ItemsTotal = 10m, Items = [new OrderItem { ProductId = product.Id, Sku = product.Sku, Name = product.Name, Quantity = 1, UnitPrice = 10m }] };
+        verifyDb.Orders.Add(pendingOrder);
+        await verifyDb.SaveChangesAsync();
+        using (var pending = await client.GetAsync("/api/v1/admin/orders?status=pending"))
+        {
+            Assert.Equal(HttpStatusCode.OK, pending.StatusCode);
+            var content = await pending.Content.ReadAsStringAsync();
+            Assert.Contains("pendente@example.test", content);
+            Assert.Contains("Rua B", content);
+            Assert.Contains("11999999999", content);
+            Assert.DoesNotContain("comprador@example.test", content);
+        }
         Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Patch, path, new { price = 0m })).StatusCode);
         Assert.Equal(10m, await verifyDb.Products.Where(x => x.Id == product.Id).Select(x => x.Price).SingleAsync());
         Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Patch, path, new { price = 12m })).StatusCode);
@@ -114,10 +136,28 @@ public sealed class AdminProductPublishingTests
         Assert.Equal(12m, await verifyDb.Products.Where(x => x.Id == product.Id).Select(x => x.Price).SingleAsync());
         Assert.True(await verifyDb.AuditLogs.AsNoTracking().AnyAsync(x => x.EntityId == product.Id && x.Action == "update_price"));
         Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Post, $"/api/v1/admin/inventory/{product.Id}/adjustments", new { delta = 1 })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Post, $"/api/v1/admin/inventory/{product.Id}/adjustments", new { delta = 1, sourceReference = "Nota fiscal 124" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Post, $"/api/v1/admin/inventory/{product.Id}/adjustments", new { delta = 1, sourceReference = "Nota fiscal 124" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Post, $"/api/v1/admin/inventory/{product.Id}/adjustments", new { delta = 1, sourceReference = "Nota fiscal 124", reason = "Recebimento de mercadoria" })).StatusCode);
         Assert.Contains("Nota fiscal 124", (await verifyDb.AuditLogs.AsNoTracking().Where(x => x.EntityId == product.Id && x.Action.StartsWith("stock_adjust_")).OrderByDescending(x => x.CreatedAt).Select(x => x.EvidenceSnapshot).FirstAsync())!);
+        Assert.Contains("Recebimento de mercadoria", (await verifyDb.AuditLogs.AsNoTracking().Where(x => x.EntityId == product.Id && x.Action.StartsWith("stock_adjust_")).OrderByDescending(x => x.CreatedAt).Select(x => x.EvidenceSnapshot).FirstAsync())!);
         Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Patch, path, new { price = 0m, published = false })).StatusCode);
         Assert.False(await verifyDb.Products.Where(x => x.Id == product.Id).Select(x => x.Published).SingleAsync());
+        Assert.True(await verifyDb.Products.Where(x => x.Id == product.Id).Select(x => x.Inactive).SingleAsync());
+        using (var inactive = await client.GetAsync($"/api/v1/admin/products?status=inactive&q={sku}"))
+        {
+            Assert.Equal(HttpStatusCode.OK, inactive.StatusCode);
+            using var json = System.Text.Json.JsonDocument.Parse(await inactive.Content.ReadAsStringAsync());
+            Assert.Equal(1, json.RootElement.GetProperty("total").GetInt32());
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/products/{product.Slug}")).StatusCode);
+        using (var orders = await client.GetAsync("/api/v1/admin/orders?status=paid"))
+        {
+            Assert.Equal(HttpStatusCode.OK, orders.StatusCode);
+            var content = await orders.Content.ReadAsStringAsync();
+            Assert.Contains("comprador@example.test", content);
+            Assert.Contains("Rua A, 123", content);
+            Assert.Contains(product.Sku, content);
+        }
         Assert.True(await verifyDb.AuditLogs.AsNoTracking().AnyAsync(x => x.EntityId == product.Id && x.Action == "update_status"));
     }
 

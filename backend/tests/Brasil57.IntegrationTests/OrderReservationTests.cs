@@ -9,6 +9,38 @@ namespace Brasil57.IntegrationTests;
 public sealed class OrderReservationTests
 {
     [Fact]
+    public async Task Customer_and_address_are_snapshotted_and_replays_cannot_change_them()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE") ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE.");
+        var options = new DbContextOptionsBuilder<StoreDbContext>().UseNpgsql(connection).Options;
+        var user = new StoreUser { Id = Guid.NewGuid(), UserName = $"customer-{Guid.NewGuid():N}", FullName = "Nome original", Email = "buyer@example.test", PhoneNumber = "11999999999" };
+        var other = new StoreUser { Id = Guid.NewGuid(), UserName = $"customer-{Guid.NewGuid():N}", FullName = "Outra conta", Email = "other@example.test", PhoneNumber = "11999999998" };
+        var product = new Product { Name = "Peça original", Slug = $"piece-{Guid.NewGuid():N}", Sku = $"SKU-{Guid.NewGuid():N}", Category = new Category { Name = "Categoria", Slug = $"category-{Guid.NewGuid():N}" }, Brand = new Brand { Name = "Marca", Slug = $"brand-{Guid.NewGuid():N}" }, Price = 20, Published = true, Inventory = new InventoryItem { OnHand = 2 } };
+        var cart = new Cart { UserId = user.Id, Items = [new CartItem { Product = product, Quantity = 1 }] };
+        await using (var setup = new StoreDbContext(options)) { await setup.Database.MigrateAsync(); setup.Users.AddRange(user, other); setup.Carts.Add(cart); await setup.SaveChangesAsync(); }
+        var address = new OrderDeliveryAddress("01001000", "Rua A", "12", "Apto 2", "Centro", "São Paulo", "sp");
+        var key = Guid.NewGuid().ToString("N");
+        Guid orderId;
+        await using (var db = new StoreDbContext(options))
+        {
+            var service = new OrderReservationService(db);
+            Assert.Equal(ReserveOrderOutcome.Conflict, (await service.ReserveForCustomerAsync(other.Id, cart.Id, address, 5, Guid.NewGuid().ToString("N"), CancellationToken.None)).Outcome);
+            var result = await service.ReserveForCustomerAsync(user.Id, cart.Id, address, 5, key, CancellationToken.None);
+            Assert.Equal(ReserveOrderOutcome.Created, result.Outcome); orderId = result.OrderId!.Value;
+            Assert.Equal(ReserveOrderOutcome.Replayed, (await service.ReserveForCustomerAsync(user.Id, cart.Id, address, 5, key, CancellationToken.None)).Outcome);
+            Assert.Equal(ReserveOrderOutcome.Conflict, (await service.ReserveForCustomerAsync(user.Id, cart.Id, address with { Number = "13" }, 5, key, CancellationToken.None)).Outcome);
+        }
+        await using (var change = new StoreDbContext(options)) { var stored = await change.Users.SingleAsync(x => x.Id == user.Id); stored.FullName = "Nome alterado"; await change.SaveChangesAsync(); }
+        await using var verify = new StoreDbContext(options);
+        var order = await verify.Orders.Include(x => x.Items).SingleAsync(x => x.Id == orderId);
+        Assert.Equal(OrderStatus.AwaitingPayment, order.Status);
+        Assert.Equal(user.Id, order.BuyerAccountId); Assert.Equal("Nome original", order.BuyerName); Assert.Equal("11999999999", order.BuyerPhone);
+        Assert.Equal("01001000", order.ShippingCep); Assert.Equal("Rua A", order.ShippingStreet); Assert.Equal("12", order.ShippingNumber);
+        Assert.Equal("Apto 2", order.ShippingComplement); Assert.Equal("Centro", order.ShippingNeighborhood); Assert.Equal("São Paulo", order.ShippingCity); Assert.Equal("SP", order.ShippingState);
+        Assert.Equal("Peça original", Assert.Single(order.Items).Name);
+    }
+
+    [Fact]
     public async Task Concurrent_reservations_never_exceed_stock_and_replay_is_idempotent()
     {
         var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
