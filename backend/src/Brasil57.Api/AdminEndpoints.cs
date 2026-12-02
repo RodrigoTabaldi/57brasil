@@ -66,11 +66,17 @@ public static partial class AdminEndpoints
             return Results.Ok(new { total = await query.CountAsync(ct), page = currentPage, pageSize = 50,
                 items = await query.OrderBy(x => x.Email).ThenBy(x => x.Id).Skip((currentPage - 1) * 50).Take(50).Select(x => new { x.Id, x.FullName, x.Email, x.EmailConfirmed, x.LockoutEnd }).ToListAsync(ct) });
         });
-        protectedAdmin.MapGet("/orders", async (StoreDbContext db, int? page, CancellationToken ct) => {
+        protectedAdmin.MapGet("/orders", async (StoreDbContext db, int? page, string? status, CancellationToken ct) => {
             var currentPage = Math.Clamp(page ?? 1, 1, 100000);
-            return Results.Ok(new { total = await db.Orders.CountAsync(ct), page = currentPage, pageSize = 25,
-                items = await db.Orders.AsNoTracking().OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id).Skip((currentPage - 1) * 25).Take(25)
-                    .Select(x => new { x.Id, x.Status, x.BuyerEmail, x.ShippingAddress, x.ItemsTotal, x.ShippingTotal, x.CreatedAt, x.PaidAt,
+            if (status is not (null or "" or "paid" or "pending" or "cancelled")) return Results.BadRequest();
+            var query = db.Orders.AsNoTracking();
+            if (status == "paid") query = query.Where(x => x.Status == OrderStatus.Paid);
+            if (status == "pending") query = query.Where(x => x.Status == OrderStatus.AwaitingPayment);
+            if (status == "cancelled") query = query.Where(x => x.Status == OrderStatus.Cancelled);
+            return Results.Ok(new { total = await query.CountAsync(ct), page = currentPage, pageSize = 25,
+                items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id).Skip((currentPage - 1) * 25).Take(25)
+                    .Select(x => new { x.Id, Status = x.Status == OrderStatus.Paid ? "paid" : x.Status == OrderStatus.Cancelled ? "cancelled" : "pending", x.BuyerEmail, x.BuyerAccountId, x.BuyerName, x.BuyerPhone, x.ShippingAddress, x.ShippingCep, x.ShippingStreet, x.ShippingNumber, x.ShippingComplement, x.ShippingNeighborhood, x.ShippingCity, x.ShippingState, x.ItemsTotal, x.ShippingTotal, x.CreatedAt, x.PaidAt,
+                        AccountName = db.Carts.Where(c => c.Id == x.CartId).Select(c => db.Users.Where(u => u.Id == c.UserId).Select(u => u.FullName).FirstOrDefault()).FirstOrDefault(),
                         Items = x.Items.Select(i => new { i.Sku, i.Name, i.Quantity, i.UnitPrice }).ToList() }).ToListAsync(ct) });
         });
         protectedAdmin.MapGet("/part-type-purchase-requests", async (StoreDbContext db, int? page, CancellationToken ct) => {
@@ -91,12 +97,16 @@ public static partial class AdminEndpoints
             return Results.Ok(new { total = await query.CountAsync(ct), page = currentPage, pageSize = 25,
                 items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id).Skip((currentPage - 1) * 25).Take(25).ToListAsync(ct) });
         });
-        protectedAdmin.MapGet("/products", async (StoreDbContext db, string? q, int? page, CancellationToken ct) => {
+        protectedAdmin.MapGet("/products", async (StoreDbContext db, string? q, string? status, int? page, CancellationToken ct) => {
             var currentPage = Math.Clamp(page ?? 1, 1, 100000);
             var query = db.Products.AsNoTracking();
+            if (status is not (null or "" or "draft" or "published" or "inactive")) return Results.BadRequest();
+            if (status == "draft") query = query.Where(x => !x.Published && !x.Inactive);
+            if (status == "published") query = query.Where(x => x.Published);
+            if (status == "inactive") query = query.Where(x => x.Inactive);
             if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); if (term.Length > 120) return Results.BadRequest(); query = query.Where(x => EF.Functions.ILike(x.Name, $"%{term}%") || EF.Functions.ILike(x.Sku, $"%{term}%")); }
             var total = await query.CountAsync(ct);
-            var items = await query.OrderBy(x => x.Name).ThenBy(x => x.Id).Skip((currentPage - 1) * 50).Take(50).Select(x => new { x.Id, x.Name, x.Sku, x.Slug, x.Price, x.Published, x.BrandId, x.ManufacturerCode, x.ShortDescription, x.Description, x.PriceSourceReference, x.StockSourceReference, x.CompatibilitySourceReference, x.VehicleFamilies, x.SupplierConfirmedAt, x.ApplicationNotes, x.WeightKg, x.HeightCm, x.WidthCm, x.LengthCm, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), Available = x.Inventory.OnHand - x.Inventory.Reserved }).ToListAsync(ct);
+            var items = await query.OrderBy(x => x.Name).ThenBy(x => x.Id).Skip((currentPage - 1) * 50).Take(50).Select(x => new { x.Id, x.Name, x.Sku, x.Slug, x.Price, x.Published, x.Inactive, x.BrandId, x.CategoryId, x.ManufacturerCode, x.ShortDescription, x.Description, x.PriceSourceReference, x.StockSourceReference, x.CompatibilitySourceReference, x.VehicleFamilies, x.SupplierConfirmedAt, x.ApplicationNotes, x.WeightKg, x.HeightCm, x.WidthCm, x.LengthCm, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), Images = x.Images.OrderBy(i => i.SortOrder).Select(i => new { i.Id, i.Url, i.AltText }).ToList(), Available = x.Inventory.OnHand - x.Inventory.Reserved }).ToListAsync(ct);
             return Results.Ok(new { items, total, page = currentPage, pageSize = 50 });
         });
         protectedAdmin.MapGet("/categories", async (StoreDbContext db, string? q, CancellationToken ct) => await db.Categories.AsNoTracking().Where(x => q == null || EF.Functions.ILike(x.Name, $"%{q}%")).OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, x.Slug, x.Active }).ToListAsync(ct));
@@ -131,8 +141,9 @@ public static partial class AdminEndpoints
         protectedAdmin.MapPost("/products", async (HttpContext context, AdminProduct input, StoreDbContext db, CancellationToken ct) => {
             if (!SameOrigin(context)) return Results.StatusCode(403);
             if (!ValidName(input.Name) || !ValidSlug(input.Slug, 180) || string.IsNullOrWhiteSpace(input.Sku) || input.Sku.Trim().Length > 80 || input.Price is < 0 or > 9999999999.99m || input.Stock < 0 || input.WeightKg is < 0 or > 999999 || input.HeightCm is < 0 or > 999999 || input.WidthCm is < 0 or > 999999 || input.LengthCm is < 0 or > 999999) return Results.BadRequest();
-            if (input.VehicleFamilies?.Any(x => x is not ("carro" or "moto" or "caminhao")) == true) return Results.BadRequest();
-            var product = new Product { Name = input.Name.Trim(), Slug = input.Slug.Trim(), Sku = input.Sku.Trim(), CategoryId = input.CategoryId, BrandId = input.BrandId, Price = input.Price, PriceSourceReference = ReferenceOrNull(input.PriceSourceReference), StockSourceReference = ReferenceOrNull(input.StockSourceReference), CompatibilitySourceReference = ReferenceOrNull(input.CompatibilitySourceReference), WeightKg = input.WeightKg, HeightCm = input.HeightCm, WidthCm = input.WidthCm, LengthCm = input.LengthCm, Published = input.Published, CatalogVisible = true, VehicleFamilies = input.VehicleFamilies?.Distinct().ToArray() ?? [], Inventory = new InventoryItem { OnHand = input.Stock } };
+            if (input.VehicleFamilies?.Any(x => x is not ("carro" or "moto" or "caminhao")) == true || input.ManufacturerCode?.Trim().Length > 100 || input.ShortDescription?.Length > 1000 || input.Description?.Length > 10000) return Results.BadRequest();
+            if (input.VehicleFamilies?.Length > 0 && !ProductPublicationPolicy.ValidReference(input.CompatibilitySourceReference)) return Results.BadRequest();
+            var product = new Product { Name = input.Name.Trim(), Slug = input.Slug.Trim(), Sku = input.Sku.Trim(), CategoryId = input.CategoryId, BrandId = input.BrandId, Price = input.Price, PriceSourceReference = ReferenceOrNull(input.PriceSourceReference), StockSourceReference = ReferenceOrNull(input.StockSourceReference), CompatibilitySourceReference = ReferenceOrNull(input.CompatibilitySourceReference), WeightKg = input.WeightKg, HeightCm = input.HeightCm, WidthCm = input.WidthCm, LengthCm = input.LengthCm, Published = input.Published, CatalogVisible = false, ShortDescription = input.ShortDescription?.Trim(), Description = input.Description?.Trim(), ManufacturerCode = input.ManufacturerCode?.Trim(), VehicleFamilies = input.VehicleFamilies?.Distinct().ToArray() ?? [], Inventory = new InventoryItem { OnHand = input.Stock } };
             product.SupplierConfirmedAt = input.SupplierConfirmedAt;
             product.ApplicationNotes = input.ApplicationNotes?.Trim();
             if (product.ApplicationNotes?.Length > 500 || product.SupplierConfirmedAt > DateTimeOffset.UtcNow) return Results.BadRequest();
@@ -159,12 +170,22 @@ public static partial class AdminEndpoints
             await db.SaveChangesAsync(ct);
             return Results.Created($"/api/v1/admin/products/{productId}/images/{image.Id}", new { image.Id });
         });
+        protectedAdmin.MapDelete("/products/{productId:guid}/images/{imageId:guid}", async (Guid productId, Guid imageId, HttpContext context, StoreDbContext db, CancellationToken ct) => {
+            if (!SameOrigin(context)) return Results.StatusCode(403);
+            var image = await db.ProductImages.FirstOrDefaultAsync(x => x.ProductId == productId && x.Id == imageId, ct);
+            if (image is null) return Results.NotFound();
+            db.ProductImages.Remove(image);
+            Audit(db, context, "remove_image", "product", productId, JsonSerializer.Serialize(new { image.Id, image.Url }));
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
         protectedAdmin.MapPatch("/products/{productId:guid}", async (Guid productId, HttpContext context, UpdateProduct input, StoreDbContext db, CancellationToken ct) => {
             if (!SameOrigin(context)) return Results.StatusCode(403);
             if (input.Name is not null && !ValidName(input.Name)) return Results.BadRequest();
             if (input.Price is < 0 or > 9999999999.99m) return Results.BadRequest();
             if (input.Sku is not null && (string.IsNullOrWhiteSpace(input.Sku) || input.Sku.Length > 80)) return Results.BadRequest();
             if (input.WeightKg is < 0 or > 999999 || input.HeightCm is < 0 or > 999999 || input.WidthCm is < 0 or > 999999 || input.LengthCm is < 0 or > 999999) return Results.BadRequest();
+            if (input.ManufacturerCode?.Trim().Length > 100 || input.ShortDescription?.Length > 1000 || input.Description?.Length > 10000) return Results.BadRequest();
             var product = await db.Products.Include(x => x.Brand).FirstOrDefaultAsync(x => x.Id == productId, ct);
             if (product is null) return Results.NotFound();
             var previousPrice = product.Price;
@@ -174,6 +195,10 @@ public static partial class AdminEndpoints
             if (input.ManufacturerCode is not null) product.ManufacturerCode = input.ManufacturerCode.Trim();
             if (input.ShortDescription is not null) product.ShortDescription = input.ShortDescription.Trim();
             if (input.Description is not null) product.Description = input.Description.Trim();
+            if (input.CategoryId is not null) {
+                if (!await db.Categories.AnyAsync(x => x.Id == input.CategoryId, ct)) return Results.BadRequest();
+                product.CategoryId = input.CategoryId.Value;
+            }
             if (input.BrandId is not null) {
                 var brand = await db.Brands.FirstOrDefaultAsync(x => x.Id == input.BrandId, ct);
                 if (brand is null) return Results.BadRequest(new { message = "Marca inválida." });
@@ -200,7 +225,7 @@ public static partial class AdminEndpoints
             var hasApplications = (input.Published ?? product.Published) && await db.ProductApplications.AnyAsync(x => x.ProductId == product.Id, ct);
             if ((input.Published ?? product.Published) && !ProductPublicationPolicy.CanPublish(product, product.Brand.Slug, hasApplications))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["product"] = ["Cadastre preço, marca real, peso, dimensões e referências dos documentos antes de publicar a venda."] });
-            if (input.Published is not null) product.Published = input.Published.Value;
+            if (input.Published is not null) { product.Published = input.Published.Value; product.Inactive = !input.Published.Value; if (!input.Published.Value) product.CatalogVisible = false; }
             Audit(db, context, "update", "product", product.Id, ProductEvidenceSnapshot(product));
             if (previousPrice != product.Price) Audit(db, context, "update_price", "product", product.Id, JsonSerializer.Serialize(new { Before = previousPrice, After = product.Price, product.PriceSourceReference }));
             if (previouslyPublished != product.Published) Audit(db, context, "update_status", "product", product.Id, JsonSerializer.Serialize(new { Before = previouslyPublished, After = product.Published }));
@@ -209,13 +234,13 @@ public static partial class AdminEndpoints
         });
         protectedAdmin.MapPost("/inventory/{productId:guid}/adjustments", async (Guid productId, HttpContext context, StockAdjustment input, StoreDbContext db, CancellationToken ct) => {
             if (!SameOrigin(context)) return Results.StatusCode(403);
-            if (input.Delta is 0 or < -100000 or > 100000 || !ProductPublicationPolicy.ValidReference(input.SourceReference)) return Results.BadRequest();
+            if (input.Delta is 0 or < -100000 or > 100000 || !ProductPublicationPolicy.ValidReference(input.SourceReference) || string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Trim().Length > 500) return Results.BadRequest();
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var changed = await db.Inventory.Where(x => x.ProductId == productId && x.OnHand + input.Delta >= x.Reserved && x.OnHand + input.Delta >= 0).ExecuteUpdateAsync(setters => setters.SetProperty(x => x.OnHand, x => x.OnHand + input.Delta), ct);
             if (changed == 0) return Results.Conflict(new { message = "Produto inexistente ou ajuste incompatível com o estoque reservado." });
             await db.Products.Where(x => x.Id == productId).ExecuteUpdateAsync(setters => setters.SetProperty(x => x.StockSourceReference, input.SourceReference.Trim()), ct);
             Audit(db, context, $"stock_adjust_{input.Delta:+#;-#;0}", "product", productId,
-                JsonSerializer.Serialize(new { input.Delta, SourceReference = input.SourceReference.Trim() }));
+                JsonSerializer.Serialize(new { input.Delta, SourceReference = input.SourceReference.Trim(), Reason = input.Reason.Trim() }));
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return Results.NoContent();
@@ -234,7 +259,7 @@ public sealed record AdminMfaCode(string Code);
 public sealed record AdminCategoryUpdate(string? Name, bool? Active);
 public sealed record AdminCategory(string Name, string Slug, Guid? ParentId);
 public sealed record AdminBrand(string Name, string Slug);
-public sealed record AdminProduct(string Name, string Slug, string Sku, Guid CategoryId, Guid BrandId, decimal Price, int Stock, bool Published, decimal? WeightKg, decimal? HeightCm, decimal? WidthCm, decimal? LengthCm, string[]? VehicleFamilies = null, string? PriceSourceReference = null, string? StockSourceReference = null, string? CompatibilitySourceReference = null, DateTimeOffset? SupplierConfirmedAt = null, string? ApplicationNotes = null);
+public sealed record AdminProduct(string Name, string Slug, string Sku, Guid CategoryId, Guid BrandId, decimal Price, int Stock, bool Published, decimal? WeightKg, decimal? HeightCm, decimal? WidthCm, decimal? LengthCm, string[]? VehicleFamilies = null, string? PriceSourceReference = null, string? StockSourceReference = null, string? CompatibilitySourceReference = null, DateTimeOffset? SupplierConfirmedAt = null, string? ApplicationNotes = null, string? ManufacturerCode = null, string? ShortDescription = null, string? Description = null);
 public sealed record AdminProductImage(string Url, string AltText, int SortOrder);
 public sealed record PartTypePurchaseRequestInput(int Quantity = 1);
 public sealed record ProductPurchaseRequestInput(int Quantity, string? Cep, string? Street, string? Number, string? Complement, string? Neighborhood, string? City, string? State);
@@ -243,7 +268,7 @@ public sealed record ProductPurchaseRequestInput(int Quantity, string? Cep, stri
 
 
 
-public sealed record UpdateProduct(string? Name, decimal? Price, bool? Published, string? Sku = null, Guid? BrandId = null, string? ManufacturerCode = null, string? ShortDescription = null, string? Description = null, decimal? WeightKg = null, decimal? HeightCm = null, decimal? WidthCm = null, decimal? LengthCm = null, string? PriceSourceReference = null, string? StockSourceReference = null, string? CompatibilitySourceReference = null, DateTimeOffset? SupplierConfirmedAt = null, string? ApplicationNotes = null, string[]? VehicleFamilies = null);
-public sealed record StockAdjustment(int Delta, string SourceReference);
+public sealed record UpdateProduct(string? Name, decimal? Price, bool? Published, string? Sku = null, Guid? BrandId = null, string? ManufacturerCode = null, string? ShortDescription = null, string? Description = null, decimal? WeightKg = null, decimal? HeightCm = null, decimal? WidthCm = null, decimal? LengthCm = null, string? PriceSourceReference = null, string? StockSourceReference = null, string? CompatibilitySourceReference = null, DateTimeOffset? SupplierConfirmedAt = null, string? ApplicationNotes = null, string[]? VehicleFamilies = null, Guid? CategoryId = null);
+public sealed record StockAdjustment(int Delta, string SourceReference, string Reason);
 
 

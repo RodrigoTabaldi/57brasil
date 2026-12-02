@@ -9,6 +9,16 @@ public sealed class Order
     public required string IdempotencyKey { get; set; }
     public required string RequestHash { get; set; }
     public required string BuyerEmail { get; set; }
+    public Guid? BuyerAccountId { get; set; }
+    public string? BuyerName { get; set; }
+    public string? BuyerPhone { get; set; }
+    public string? ShippingCep { get; set; }
+    public string? ShippingStreet { get; set; }
+    public string? ShippingNumber { get; set; }
+    public string? ShippingComplement { get; set; }
+    public string? ShippingNeighborhood { get; set; }
+    public string? ShippingCity { get; set; }
+    public string? ShippingState { get; set; }
     public string? ShippingAddress { get; set; }
     public OrderStatus Status { get; set; } = OrderStatus.AwaitingPayment;
     public decimal ItemsTotal { get; set; }
