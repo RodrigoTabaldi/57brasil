@@ -89,7 +89,7 @@ if (args.Contains("--migrate", StringComparer.Ordinal))
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.Use(async (context, next) => {
-    if (context.Request.Path.StartsWithSegments("/api/v1/account") || context.Request.Path.StartsWithSegments("/api/v1/admin") || context.Request.Path.StartsWithSegments("/api/v1/cart") || context.Request.Path.Value?.Contains("/purchase-requests", StringComparison.Ordinal) == true)
+    if (context.Request.Path.StartsWithSegments("/api/v1/account") || context.Request.Path.StartsWithSegments("/api/v1/admin") || context.Request.Path.StartsWithSegments("/api/v1/cart") || context.Request.Path.StartsWithSegments("/api/v1/orders") || context.Request.Path.Value?.Contains("/purchase-requests", StringComparison.Ordinal) == true)
         context.Response.Headers.CacheControl = "no-store";
     await next(context);
 });
@@ -232,7 +232,7 @@ api.MapGet("/products", async Task<IResult> (CatalogReadRouter reader, string? q
             "newest" => query.OrderByDescending(x => x.CreatedAt),
             _ => query.OrderBy(x => x.Name)
         };
-        var items = await ordered.ThenBy(x => x.Id).Skip((currentPage - 1) * 24).Take(24).Select(x => new { x.Id, x.Name, x.Slug, x.Sku, Price = x.Price, Brand = x.Brand.Name, Category = x.Category.Name, Available = x.Inventory.OnHand - x.Inventory.Reserved, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault() }).ToListAsync(ct);
+        var items = await ordered.ThenBy(x => x.Id).Skip((currentPage - 1) * 24).Take(24).Select(x => new { x.Id, x.Name, x.Slug, x.Sku, Price = x.Price, Brand = x.Brand.Name, Category = x.Category.Name, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault() }).ToListAsync(ct);
         return Results.Ok(new { items, total, page = currentPage, pageSize = 24 });
     }, ct);
 });
@@ -249,7 +249,7 @@ api.MapGet("/products/facets", async Task<IResult> (CatalogReadRouter reader, st
     }, ct);
 });
 api.MapGet("/products/{slug}", async (string slug, StoreDbContext db, CancellationToken ct) => {
-    var product = await CatalogQueries.Purchasable(db).Where(x => x.Slug == slug).Select(x => new { x.Id, x.Name, x.Slug, x.Sku, x.ManufacturerCode, x.ShortDescription, x.Description, Price = x.Price, Brand = x.Brand.Name, BrandSlug = x.Brand.Slug, Category = x.Category.Name, CategorySlug = x.Category.Slug, x.WeightKg, x.HeightCm, x.WidthCm, x.LengthCm, Available = x.Inventory.OnHand - x.Inventory.Reserved, Images = x.Images.OrderBy(i => i.SortOrder).Select(i => new { i.Id, i.Url, i.AltText }).ToList() }).FirstOrDefaultAsync(ct);
+    var product = await CatalogQueries.Purchasable(db).Where(x => x.Slug == slug).Select(x => new { x.Id, x.Name, x.Slug, x.Sku, x.ManufacturerCode, x.ShortDescription, x.Description, Price = x.Price, Brand = x.Brand.Name, BrandSlug = x.Brand.Slug, Category = x.Category.Name, CategorySlug = x.Category.Slug, x.WeightKg, x.HeightCm, x.WidthCm, x.LengthCm, Images = x.Images.OrderBy(i => i.SortOrder).Select(i => new { i.Id, i.Url, i.AltText }).ToList() }).FirstOrDefaultAsync(ct);
     return product is null ? Results.NotFound() : Results.Ok(product);
 });
 api.MapGet("/products/{slug}/applications", async (string slug, StoreDbContext db, CancellationToken ct) => await db.ProductApplications.AsNoTracking().Where(x => x.Product.Slug == slug && x.Product.Published && x.Product.CompatibilitySourceReference != null).OrderBy(x => x.VehicleVersion.Model.Make.Name).ThenBy(x => x.VehicleVersion.Model.Name).Select(x => new { Make = x.VehicleVersion.Model.Make.Name, Model = x.VehicleVersion.Model.Name, Version = x.VehicleVersion.Name, x.StartYear, x.EndYear, x.Restriction }).ToListAsync(ct));
@@ -260,9 +260,9 @@ api.MapPost("/products/{slug}/shipping-quote", async (string slug, HttpContext c
     var provider = services.GetService<IShippingProvider>();
     if (provider is null) return Results.Problem("Frete não configurado.", statusCode: 503);
     var product = await CatalogQueries.Purchasable(db).Where(x => x.Slug == slug)
-        .Select(x => new { x.Sku, x.Price, x.WeightKg, x.HeightCm, x.WidthCm, x.LengthCm, Available = x.Inventory.OnHand - x.Inventory.Reserved }).FirstOrDefaultAsync(ct);
+        .Select(x => new { x.Sku, x.Price, x.WeightKg, x.HeightCm, x.WidthCm, x.LengthCm }).FirstOrDefaultAsync(ct);
     if (product is null) return Results.NotFound();
-    if (input.Quantity > product.Available || product.WeightKg is null or <= 0 || product.HeightCm is null or <= 0 || product.WidthCm is null or <= 0 || product.LengthCm is null or <= 0)
+    if (product.WeightKg is null or <= 0 || product.HeightCm is null or <= 0 || product.WidthCm is null or <= 0 || product.LengthCm is null or <= 0)
         return Results.Conflict(new { message = "Revise disponibilidade, peso e dimensões do produto." });
     var items = new[] { new ShippingProduct(product.Sku, product.WidthCm.Value, product.HeightCm.Value, product.LengthCm.Value, product.WeightKg.Value, product.Price, input.Quantity) };
     try { return Results.Ok(await provider.QuoteAsync(input.Cep, items, ct)); }
@@ -278,6 +278,36 @@ static bool SameOrigin(HttpContext context)
         string.Equals(uri.Scheme, context.Request.Scheme, StringComparison.OrdinalIgnoreCase) && uri.Port == (context.Request.Host.Port ?? (uri.Scheme == "https" ? 443 : 80));
 }
 static Guid? CustomerId(HttpContext context) => Guid.TryParse(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
+api.MapGet("/orders/{id:guid}", async (Guid id, HttpContext context, StoreDbContext db, CancellationToken ct) => {
+    var userId = CustomerId(context);
+    if (userId is null) return Results.Unauthorized();
+    var order = await db.Orders.AsNoTracking().Where(x => x.Id == id && x.BuyerAccountId == userId)
+        .Select(x => new { x.Id, x.Status, x.BuyerName, x.BuyerEmail, x.BuyerPhone,
+            x.ShippingCep, x.ShippingStreet, x.ShippingNumber, x.ShippingComplement, x.ShippingNeighborhood, x.ShippingCity, x.ShippingState,
+            x.ShippingServiceId, x.ShippingServiceName, x.ShippingDeliveryDays, x.ItemsTotal, x.ShippingTotal, Total = x.ItemsTotal + x.ShippingTotal, x.CreatedAt,
+            Items = x.Items.Select(i => new { i.ProductId, i.Sku, i.Name, i.Quantity, i.UnitPrice }).ToList() }).FirstOrDefaultAsync(ct);
+    context.Response.Headers.CacheControl = "no-store";
+    return order is null ? Results.NotFound() : Results.Ok(order);
+}).RequireAuthorization();
+api.MapPost("/orders", async (HttpContext context, CreateCustomerOrder input, StoreDbContext db, IServiceProvider services, CancellationToken ct) => {
+    if (!SameOrigin(context)) return Results.StatusCode(403);
+    var userId = CustomerId(context);
+    if (userId is null) return Results.Unauthorized();
+    var provider = services.GetService<IShippingProvider>();
+    if (provider is null) return Results.Problem("Frete não configurado.", statusCode: 503);
+    try {
+        var result = await new CustomerOrderService(db, provider).CreateAsync(userId.Value, input.Address, input.ShippingServiceId, context.Request.Headers["Idempotency-Key"].ToString(), ct);
+        return result.Outcome switch {
+            ReserveOrderOutcome.Created => Results.Created($"/api/v1/orders/{result.OrderId}", new { id = result.OrderId }),
+            ReserveOrderOutcome.Replayed => Results.Ok(new { id = result.OrderId }),
+            _ => Results.Conflict(new { message = "Carrinho, produtos ou opção de entrega inválidos, ou chave já utilizada." })
+        };
+    }
+    catch (ArgumentException) { return Results.BadRequest(new { message = "Dados do pedido inválidos." }); }
+    catch (HttpRequestException) { return Results.Problem("Serviço de frete indisponível.", statusCode: 503); }
+    catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return Results.Problem("Tempo de cotação excedido.", statusCode: 503); }
+    catch (System.Text.Json.JsonException) { return Results.Problem("Resposta de frete inválida.", statusCode: 502); }
+}).RequireAuthorization().RequireRateLimiting("account");
 api.MapPost("/checkout/quote", async (HttpContext context, ShippingQuoteRequest input, StoreDbContext db, IServiceProvider services, CancellationToken ct) => {
     if (!SameOrigin(context)) return Results.StatusCode(403);
     if (input.Cep is not { Length: 8 } || !input.Cep.All(char.IsDigit)) return Results.ValidationProblem(new Dictionary<string,string[]> { ["cep"] = ["Informe um CEP com oito dígitos."] });
@@ -286,9 +316,9 @@ api.MapPost("/checkout/quote", async (HttpContext context, ShippingQuoteRequest 
     var userId = CustomerId(context);
     var cartId = await db.Carts.Where(x => x.UserId == userId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
     if (cartId is null) return Results.BadRequest(new { message = "Carrinho vazio." });
-    var cart = await db.Carts.AsNoTracking().Include(x => x.Items).ThenInclude(x => x.Product).ThenInclude(x => x.Inventory).FirstOrDefaultAsync(x => x.Id == cartId && x.ExpiresAt > DateTimeOffset.UtcNow, ct);
+    var cart = await db.Carts.AsNoTracking().Include(x => x.Items).ThenInclude(x => x.Product).FirstOrDefaultAsync(x => x.Id == cartId && x.ExpiresAt > DateTimeOffset.UtcNow, ct);
     if (cart is null || cart.Items.Count == 0) return Results.BadRequest(new { message = "Carrinho vazio." });
-    if (cart.Items.Any(x => !x.Product.Published || x.Quantity > x.Product.Inventory.Available || x.Product.WeightKg is null or <= 0 || x.Product.HeightCm is null or <= 0 || x.Product.WidthCm is null or <= 0 || x.Product.LengthCm is null or <= 0)) return Results.Conflict(new { message = "Revise disponibilidade, peso e dimensões dos produtos." });
+    if (cart.Items.Any(x => !x.Product.Published || x.Product.Inactive || x.Product.Price <= 0 || !ProductPublicationPolicy.ValidReference(x.Product.PriceSourceReference) || x.Quantity is < 1 or > 99 || x.Product.WeightKg is null or <= 0 || x.Product.HeightCm is null or <= 0 || x.Product.WidthCm is null or <= 0 || x.Product.LengthCm is null or <= 0)) return Results.Conflict(new { message = "Revise os produtos, peso e dimensões." });
     var products = cart.Items.Select(x => new ShippingProduct(x.Product.Sku, x.Product.WidthCm!.Value, x.Product.HeightCm!.Value, x.Product.LengthCm!.Value, x.Product.WeightKg!.Value, x.Product.Price, x.Quantity)).ToArray();
     try { return Results.Ok(await provider.QuoteAsync(input.Cep, products, ct)); }
     catch (HttpRequestException) { return Results.Problem("Serviço de frete indisponível. Tente novamente.", statusCode: 503); }
@@ -299,7 +329,7 @@ api.MapGet("/cart", async (HttpContext context, StoreDbContext db, CancellationT
     var userId = CustomerId(context);
     var id = await db.Carts.Where(x => x.UserId == userId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
     if (id is null) return Results.Ok(new { items = Array.Empty<object>(), subtotal = 0m });
-    var cart = await db.Carts.AsNoTracking().Where(x => x.Id == id && x.ExpiresAt > DateTimeOffset.UtcNow).Select(x => new { Items = x.Items.Select(i => new { i.Id, i.ProductId, i.Product.Name, i.Product.Slug, i.Quantity, i.Product.Price, Available = i.Product.Inventory.OnHand - i.Product.Inventory.Reserved }).ToList() }).FirstOrDefaultAsync(ct);
+    var cart = await db.Carts.AsNoTracking().Where(x => x.Id == id && x.ExpiresAt > DateTimeOffset.UtcNow).Select(x => new { Items = x.Items.Select(i => new { i.Id, i.ProductId, i.Product.Name, i.Product.Slug, i.Quantity, i.Product.Price }).ToList() }).FirstOrDefaultAsync(ct);
     if (cart is null) return Results.Ok(new { items = Array.Empty<object>(), subtotal = 0m });
     return Results.Ok(new { cart.Items, subtotal = cart.Items.Sum(x => x.Price * x.Quantity) });
 }).RequireAuthorization();
@@ -316,14 +346,14 @@ api.MapPost("/cart/items", async (HttpContext context, AddCartItem input, StoreD
     var prior = await db.CartOperations.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId && x.Key == key, ct);
     if (prior is not null)
         return prior.ProductId == input.ProductId && prior.Quantity == input.Quantity ? Results.NoContent() : Results.Conflict(new { message = "Chave já usada para outra operação." });
-    var product = await db.Products.Include(x => x.Inventory).FirstOrDefaultAsync(x => x.Id == input.ProductId && x.Published, ct);
+    var product = await db.Products.FirstOrDefaultAsync(x => x.Id == input.ProductId && x.Published && !x.Inactive, ct);
     if (product is null) return Results.NotFound();
     var id = await db.Carts.Where(x => x.UserId == userId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
     var cart = id is null ? null : await db.Carts.FirstOrDefaultAsync(x => x.Id == id, ct);
     if (cart is null) { cart = new Cart { UserId = userId, ExpiresAt = DateTimeOffset.UtcNow.AddYears(10) }; db.Carts.Add(cart); }
     var item = await db.CartItems.FirstOrDefaultAsync(x => x.CartId == cart.Id && x.ProductId == input.ProductId, ct);
     var quantity = (item?.Quantity ?? 0) + input.Quantity;
-    if (!CartQuantityPolicy.CanAdd(item?.Quantity ?? 0, input.Quantity, product.Inventory.Available)) return Results.Conflict(new { message = "Quantidade indisponível." });
+    if (quantity > 99) return Results.Conflict(new { message = "Quantidade máxima excedida." });
     if (item is null) db.CartItems.Add(new CartItem { CartId = cart.Id, ProductId = input.ProductId, Quantity = quantity }); else item.Quantity = quantity;
     db.CartOperations.Add(new CartOperation { UserId = userId.Value, Key = key, ProductId = input.ProductId, Quantity = input.Quantity });
     await db.SaveChangesAsync(ct);
@@ -333,23 +363,29 @@ api.MapPost("/cart/items", async (HttpContext context, AddCartItem input, StoreD
 api.MapDelete("/cart/items/{itemId:guid}", async (Guid itemId, HttpContext context, StoreDbContext db, CancellationToken ct) => {
     if (!SameOrigin(context)) return Results.StatusCode(403);
     var userId = CustomerId(context);
+    if (userId is null) return Results.Unauthorized();
+    await using var transaction = await db.Database.BeginTransactionAsync(ct);
+    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({userId.Value.ToString()}))", ct);
     var id = await db.Carts.Where(x => x.UserId == userId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
     if (id is null) return Results.NotFound();
     var item = await db.CartItems.FirstOrDefaultAsync(x => x.Id == itemId && x.CartId == id, ct);
     if (item is null) return Results.NotFound();
-    db.CartItems.Remove(item); await db.SaveChangesAsync(ct); return Results.NoContent();
+    db.CartItems.Remove(item); await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return Results.NoContent();
 }).RequireAuthorization();
 api.MapPatch("/cart/items/{itemId:guid}", async (Guid itemId, HttpContext context, UpdateCartItem input, StoreDbContext db, CancellationToken ct) => {
     if (!SameOrigin(context)) return Results.StatusCode(403);
     if (input.Quantity is < 1 or > 99) return Results.ValidationProblem(new Dictionary<string,string[]> { ["quantity"] = ["Informe uma quantidade entre 1 e 99."] });
     var userId = CustomerId(context);
+    if (userId is null) return Results.Unauthorized();
+    await using var transaction = await db.Database.BeginTransactionAsync(ct);
+    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({userId.Value.ToString()}))", ct);
     var id = await db.Carts.Where(x => x.UserId == userId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
     if (id is null) return Results.NotFound();
-    var item = await db.CartItems.Include(x => x.Product).ThenInclude(x => x.Inventory).FirstOrDefaultAsync(x => x.Id == itemId && x.CartId == id, ct);
+    var item = await db.CartItems.FirstOrDefaultAsync(x => x.Id == itemId && x.CartId == id, ct);
     if (item is null) return Results.NotFound();
-    if (input.Quantity > item.Product.Inventory.Available) return Results.Conflict(new { message = "Quantidade indisponível." });
     item.Quantity = input.Quantity;
     await db.SaveChangesAsync(ct);
+    await transaction.CommitAsync(ct);
     return Results.NoContent();
 }).RequireAuthorization();static async Task BootstrapAdmin(IServiceProvider services, IConfiguration configuration)
 {
@@ -378,5 +414,6 @@ app.Run();
 public sealed record AddCartItem(Guid ProductId, int Quantity);
 public sealed record UpdateCartItem(int Quantity);
 public sealed record ShippingQuoteRequest(string Cep);
+public sealed record CreateCustomerOrder(OrderDeliveryAddress Address, string ShippingServiceId);
 public sealed record ProductShippingQuoteRequest(string Cep, int Quantity);
 public partial class Program;

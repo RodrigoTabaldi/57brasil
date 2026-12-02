@@ -27,6 +27,16 @@ public class MelhorEnvioShippingProviderTests
         Assert.Contains("\"weight\":1.5", body);
         Assert.Contains("\"quantity\":2", body);
     }
+    [Fact]
+    public async Task IgnoresMalformedOptionsWithoutDiscardingValidQuotes()
+    {
+        var client = new HttpClient(new Handler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+            Content = new StringContent("[{\"id\":2,\"name\":null,\"custom_price\":\"10.00\",\"custom_delivery_time\":2},{\"id\":3,\"name\":\"Inválida\",\"custom_price\":\"10.00\",\"custom_delivery_time\":\"2\"},{\"id\":4,\"name\":\"Válida\",\"custom_price\":\"12.00\",\"custom_delivery_time\":3}]", Encoding.UTF8, "application/json")
+        })));
+        var provider = new MelhorEnvioShippingProvider(client, "test-token", "01001000", "57Brasil (teste@example.com)", true);
+        var options = await provider.QuoteAsync("20040002", [new ShippingProduct("SKU", 1, 1, 1, 1, 10, 1)], CancellationToken.None);
+        Assert.Equal("4", Assert.Single(options).ServiceId);
+    }
     private sealed class Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> send) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request);

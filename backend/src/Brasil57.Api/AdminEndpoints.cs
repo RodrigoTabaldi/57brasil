@@ -75,8 +75,8 @@ public static partial class AdminEndpoints
             if (status == "cancelled") query = query.Where(x => x.Status == OrderStatus.Cancelled);
             return Results.Ok(new { total = await query.CountAsync(ct), page = currentPage, pageSize = 25,
                 items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id).Skip((currentPage - 1) * 25).Take(25)
-                    .Select(x => new { x.Id, Status = x.Status == OrderStatus.Paid ? "paid" : x.Status == OrderStatus.Cancelled ? "cancelled" : "pending", x.BuyerEmail, x.BuyerAccountId, x.BuyerName, x.BuyerPhone, x.ShippingAddress, x.ShippingCep, x.ShippingStreet, x.ShippingNumber, x.ShippingComplement, x.ShippingNeighborhood, x.ShippingCity, x.ShippingState, x.ItemsTotal, x.ShippingTotal, x.CreatedAt, x.PaidAt,
-                        AccountName = db.Carts.Where(c => c.Id == x.CartId).Select(c => db.Users.Where(u => u.Id == c.UserId).Select(u => u.FullName).FirstOrDefault()).FirstOrDefault(),
+                    .Select(x => new { x.Id, Status = x.Status == OrderStatus.Paid ? "paid" : x.Status == OrderStatus.Cancelled ? "cancelled" : "pending", x.BuyerEmail, x.BuyerAccountId, x.BuyerName, x.BuyerPhone, x.ShippingAddress, x.ShippingCep, x.ShippingStreet, x.ShippingNumber, x.ShippingComplement, x.ShippingNeighborhood, x.ShippingCity, x.ShippingState, x.ShippingServiceId, x.ShippingServiceName, x.ShippingDeliveryDays, x.ItemsTotal, x.ShippingTotal, Total = x.ItemsTotal + x.ShippingTotal, x.CreatedAt, x.PaidAt,
+                        AccountName = x.BuyerName,
                         Items = x.Items.Select(i => new { i.Sku, i.Name, i.Quantity, i.UnitPrice }).ToList() }).ToListAsync(ct) });
         });
         protectedAdmin.MapGet("/part-type-purchase-requests", async (StoreDbContext db, int? page, CancellationToken ct) => {

@@ -23,6 +23,10 @@ public sealed class Order
     public OrderStatus Status { get; set; } = OrderStatus.AwaitingPayment;
     public decimal ItemsTotal { get; set; }
     public decimal ShippingTotal { get; set; }
+    public string? ShippingServiceId { get; set; }
+    public string? ShippingServiceName { get; set; }
+    public int? ShippingDeliveryDays { get; set; }
+    public bool Dropshipping { get; set; }
     public string? ProviderPaymentId { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

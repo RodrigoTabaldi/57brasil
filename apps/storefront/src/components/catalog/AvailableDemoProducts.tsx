@@ -34,6 +34,6 @@ export function AvailableDemoProducts({ name }: { name: string }) {
     <Link href={`/produtos/${product.slug}`}>{product.name}</Link>
     <p>{product.brand} · SKU {product.sku}</p>
     <strong>{formatPrice(product.price)}</strong>
-    <AddToCart productId={product.id} available={product.available} price={product.price} slug={product.slug} />
+    <AddToCart productId={product.id} price={product.price} slug={product.slug} />
   </div>);
 }

@@ -4,7 +4,7 @@ public static class ProductPublicationPolicy
 {
     public static bool CanPublish(Product product, string brandSlug, bool hasApplications = false) =>
         product.Price > 0 && brandSlug != "marca-a-confirmar" &&
-        ValidReference(product.PriceSourceReference) && ValidReference(product.StockSourceReference) &&
+        ValidReference(product.PriceSourceReference) &&
         ((product.VehicleFamilies.Length == 0 && !hasApplications) || ValidReference(product.CompatibilitySourceReference)) &&
         product.WeightKg is > 0 && product.HeightCm is > 0 &&
         product.WidthCm is > 0 && product.LengthCm is > 0;
