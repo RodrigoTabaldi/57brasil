@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 type User = { fullName: string; email: string };
 type Mode = "login" | "register" | "forgot";
-export async function currentUser(): Promise<User | null> { const r = await fetch("/api/v1/account/me", { cache: "no-store" }); return r.ok ? r.json() : null; }
+export async function currentUser(): Promise<User | null> { const r = await fetch("/api/v1/account/me", { cache: "no-store" }); if (r.status === 401) return null; if (!r.ok) throw new Error("Serviço de contas indisponível."); return r.json(); }
 export function AuthModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => Promise<void> | void }) {
   const [mode, setMode] = useState<Mode>("login"); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [show, setShow] = useState(false); const [done, setDone] = useState(false);
   const ref = useRef<HTMLDivElement>(null); const first = useRef<HTMLInputElement>(null);
