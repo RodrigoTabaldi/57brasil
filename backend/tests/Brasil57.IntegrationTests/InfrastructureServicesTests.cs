@@ -10,7 +10,7 @@ public sealed class InfrastructureServicesTests
     public async Task RabbitMqDeliversPersistedNotificationId()
     {
         var password = Environment.GetEnvironmentVariable("BRASIL57_TEST_RABBIT_PASSWORD");
-        if (string.IsNullOrEmpty(password)) return;
+        if (string.IsNullOrEmpty(password)) throw new InvalidOperationException("Defina BRASIL57_TEST_RABBIT_PASSWORD para o RabbitMQ descartável.");
         var queue = new PaymentNotificationQueue("127.0.0.1", password, 15673);
         var id = Guid.NewGuid();
         await queue.PublishAsync(id, CancellationToken.None);
@@ -24,7 +24,7 @@ public sealed class InfrastructureServicesTests
     public async Task RedisStoresAndRetrievesSharedValue()
     {
         var password = Environment.GetEnvironmentVariable("BRASIL57_TEST_REDIS_PASSWORD");
-        if (string.IsNullOrEmpty(password)) return;
+        if (string.IsNullOrEmpty(password)) throw new InvalidOperationException("Defina BRASIL57_TEST_REDIS_PASSWORD para o Redis descartável.");
         var options = new ConfigurationOptions { Password = password, AbortOnConnectFail = false };
         options.EndPoints.Add("127.0.0.1", 16379);
         await using var connection = await ConnectionMultiplexer.ConnectAsync(options);
