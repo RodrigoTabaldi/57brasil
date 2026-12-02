@@ -177,7 +177,7 @@ dotnet test backend/tests/Brasil57.IntegrationTests/Brasil57.IntegrationTests.cs
 docker compose config --quiet
 ```
 
-Os testes de integração executam migrations e deixam dados no PostgreSQL informado em `BRASIL57_TEST_DATABASE`: use **somente um banco descartável**. Os testes opcionais de infraestrutura usam `BRASIL57_TEST_REDIS_PASSWORD` e `BRASIL57_TEST_RABBIT_PASSWORD` quando definidos. Consulte [banco de dados](docs/DATABASE.md) para detalhes.
+Os testes de integração executam migrations e deixam dados no PostgreSQL informado em `BRASIL57_TEST_DATABASE`: use **somente um banco descartável**. Os testes de infraestrutura também exigem Redis e RabbitMQ descartáveis e as variáveis `BRASIL57_TEST_REDIS_PASSWORD` e `BRASIL57_TEST_RABBIT_PASSWORD`. Consulte o [guia de verificação](docs/AMBIENTE-VERIFICACAO.md) para iniciar os três serviços e executar a suíte completa.
 
 Para desenvolver somente a interface, rode `npm run dev --prefix apps/storefront` com a porta 3000 livre. A API deve estar acessível em `http://127.0.0.1:5250`; `API_INTERNAL_URL` define o endereço usado pelo frontend no servidor. Se alterar `API_LOCAL_PORT` no Compose, atualize também `API_INTERNAL_URL` em `apps/storefront/.env.local`. Não execute o proxy do Compose e o frontend local simultaneamente na porta 3000.
 
