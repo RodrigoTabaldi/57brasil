@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AddToCart } from "./AddToCart";
@@ -17,7 +17,7 @@ it("opens authentication for a visitor and adds the pending product once after r
     if (url.endsWith("/cart/items")) return { ok: true, status: 204 };
     throw new Error(url);
   }));
-  render(<AddToCart productId="product-1" available={5} />);
+  render(<AddToCart productId="product-1" />);
   fireEvent.click(screen.getByRole("button", { name: "Adicionar ao carrinho" }));
   await screen.findByRole("dialog");
   expect(calls.filter(call => call.url.endsWith("/cart/items"))).toHaveLength(0);
@@ -44,7 +44,7 @@ it("keeps the selected quantity through login and submits it once", async () => 
     if (url.endsWith("/cart/items")) { posted.push(JSON.parse(String(init?.body)).quantity); return { ok: true, status: 204 }; }
     throw new Error(url);
   }));
-  render(<AddToCart productId="product-3" available={4} price={10} />);
+  render(<AddToCart productId="product-3" price={10} />);
   fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "3" } });
   expect(screen.getByText(/30,00/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Adicionar ao carrinho" }));
@@ -58,7 +58,7 @@ it("keeps the selected quantity through login and submits it once", async () => 
 it("cancels authentication without adding the product", async () => {
   const fetchMock = vi.fn(async () => ({ ok: false, status: 401 }));
   vi.stubGlobal("fetch", fetchMock);
-  render(<AddToCart productId="product-2" available={3} />);
+  render(<AddToCart productId="product-2" />);
   fireEvent.click(screen.getByRole("button", { name: "Adicionar ao carrinho" }));
   await screen.findByRole("dialog");
   fireEvent.click(screen.getByRole("button", { name: "Fechar" }));

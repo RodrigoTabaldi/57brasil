@@ -11,7 +11,7 @@ internal static class CatalogQueries
         (minPrice is null || maxPrice is null || maxPrice >= minPrice);
 
     internal static IQueryable<Product> Purchasable(StoreDbContext db) =>
-        db.Products.AsNoTracking().Where(x => x.Published && x.Price > 0 && x.Inventory.OnHand > x.Inventory.Reserved);
+        db.Products.AsNoTracking().Where(x => x.Published && !x.Inactive && x.Price > 0 && x.PriceSourceReference != null && x.PriceSourceReference.Trim().Length >= 5);
 
     internal static IQueryable<Product> Filter(StoreDbContext db, string? q, string? category, string? brand, string? vehicleType,
         Guid? vehicleVersion, int? year, decimal? minPrice, decimal? maxPrice)

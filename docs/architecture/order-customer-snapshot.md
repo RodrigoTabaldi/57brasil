@@ -1,7 +1,9 @@
-# Dados históricos do pedido
+﻿# Dados históricos do pedido
 
-O fluxo futuro de checkout deve chamar `OrderReservationService.ReserveForCustomerAsync` no servidor. A identidade deve vir da sessão autenticada; o valor de frete deve vir de uma cotação verificada no servidor, associada ao carrinho e ao endereço. Nunca confiar em identificador de conta, preço ou frete fornecido pelo navegador.
+`POST /api/v1/orders` cria um pedido do carrinho da conta autenticada. O corpo contém `address` (cep, street, number, complement, neighborhood, city e state) e `shippingServiceId`; a escrita exige `Origin` da própria aplicação e `Idempotency-Key` com 16 a 100 caracteres ASCII alfanuméricos, hífen ou sublinhado. Uma repetição com os mesmos dados retorna o mesmo identificador; outra operação com a mesma chave retorna 409.
 
-O serviço obtém nome, e-mail e telefone da conta, valida o endereço, verifica a propriedade do carrinho e salva uma cópia dos dados e dos itens na mesma transação da reserva. A chave de idempotência impede criar pedidos duplicados e rejeita uma repetição com dados diferentes. Pedidos antigos podem não conter esses campos.
+O servidor valida os produtos publicados e o preço documentado, cota novamente o frete pelo CEP e pelas dimensões e seleciona a modalidade indicada entre as opções retornadas pelo provedor. A transação registra nome, e-mail, telefone, endereço, SKU, produto, quantidade, preço unitário, modalidade, prazo, frete e subtotal; o total é a soma dos valores registrados. O carrinho é esvaziado na mesma transação. Escritas concorrentes do carrinho são serializadas por conta. Produtos e dados do cliente alterados depois não mudam o pedido.
 
-O painel administrativo consulta os pedidos pelo endpoint protegido por papel de administrador e MFA e distingue aguardando pagamento, pago e cancelado. A confirmação deve partir do provedor de pagamento autenticado; criar a reserva não significa que o pedido foi pago. A integração futura também precisa tratar prazo da reserva, falhas, reconciliação de pagamento e liberação de estoque antes de disponibilizar o checkout.
+`GET /api/v1/orders/{id}` consulta somente pedidos da própria conta. `GET /api/v1/admin/orders` exige Administrator e MFA. Pedidos antigos podem não conter alguns campos históricos. Para dropshipping, pedidos novos não reservam nem baixam estoque próprio; reservas antigas continuam sendo tratadas pelo fluxo anterior para preservar sua integridade. A publicação e o pedido exigem preço com fonte, e não afirmam disponibilidade física do fornecedor.
+
+A criação não confirma pagamento nem libera o checkout. Antes de disponibilizar a finalização, integrar e testar pagamento, confirmação de disponibilidade do fornecedor e tratamento de falhas e reconciliação.

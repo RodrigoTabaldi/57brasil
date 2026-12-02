@@ -238,43 +238,25 @@ namespace Brasil57.Infrastructure.Migrations
                     b.Property<Guid?>("BuyerAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BuyerEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
                     b.Property<string>("BuyerName")
                         .HasColumnType("text");
 
                     b.Property<string>("BuyerPhone")
                         .HasColumnType("text");
 
-                    b.Property<string>("ShippingCep")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ShippingStreet")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ShippingNumber")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ShippingComplement")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ShippingNeighborhood")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ShippingCity")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ShippingState")
-                        .HasColumnType("text");
-
-                    b.Property<string>("BuyerEmail")
-                        .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("character varying(254)");
-
                     b.Property<Guid>("CartId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Dropshipping")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
@@ -300,6 +282,38 @@ namespace Brasil57.Infrastructure.Migrations
                     b.Property<string>("ShippingAddress")
                         .HasColumnType("text");
 
+                    b.Property<string>("ShippingCep")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingCity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingComplement")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ShippingDeliveryDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ShippingNeighborhood")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingServiceId")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("ShippingServiceName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ShippingState")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShippingStreet")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("ShippingTotal")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
@@ -311,8 +325,7 @@ namespace Brasil57.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CartId")
-                        .IsUnique();
+                    b.HasIndex("CartId");
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique();
@@ -632,6 +645,9 @@ namespace Brasil57.Infrastructure.Migrations
                         .HasPrecision(9, 2)
                         .HasColumnType("numeric(9,2)");
 
+                    b.Property<bool>("Inactive")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal?>("LengthCm")
                         .HasPrecision(9, 2)
                         .HasColumnType("numeric(9,2)");
@@ -652,9 +668,6 @@ namespace Brasil57.Infrastructure.Migrations
                     b.Property<string>("PriceSourceReference")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
-
-                    b.Property<bool>("Inactive")
-                        .HasColumnType("boolean");
 
                     b.Property<bool>("Published")
                         .HasColumnType("boolean");

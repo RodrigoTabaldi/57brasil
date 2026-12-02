@@ -41,7 +41,7 @@ public sealed class OrderReservationService(StoreDbContext db)
             return ConfirmPaymentOutcome.Mismatch;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var order = await db.Orders.AsNoTracking().Where(x => x.Id == orderId)
-            .Select(x => new { x.Id, x.Status, x.ProviderPaymentId, x.ItemsTotal, x.ShippingTotal }).FirstOrDefaultAsync(ct);
+            .Select(x => new { x.Id, x.Status, x.ProviderPaymentId, x.ItemsTotal, x.ShippingTotal, x.Dropshipping }).FirstOrDefaultAsync(ct);
         if (order is null || payment.Amount != order.ItemsTotal + order.ShippingTotal) return ConfirmPaymentOutcome.Mismatch;
         if (order.Status == OrderStatus.Paid) return order.ProviderPaymentId == payment.ProviderPaymentId
             ? ConfirmPaymentOutcome.Replayed : ConfirmPaymentOutcome.ConflictingPayment;
@@ -59,7 +59,7 @@ public sealed class OrderReservationService(StoreDbContext db)
                 ? ConfirmPaymentOutcome.Replayed : ConfirmPaymentOutcome.ConflictingPayment;
         }
         var items = await db.OrderItems.AsNoTracking().Where(x => x.OrderId == orderId).ToListAsync(ct);
-        foreach (var item in items.OrderBy(x => x.ProductId))
+        foreach (var item in items.Where(_ => !order.Dropshipping).OrderBy(x => x.ProductId))
         {
             var committed = await db.Inventory.Where(x => x.ProductId == item.ProductId && x.Reserved >= item.Quantity && x.OnHand >= item.Quantity)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Reserved, x => x.Reserved - item.Quantity)
@@ -77,8 +77,9 @@ public sealed class OrderReservationService(StoreDbContext db)
         var changed = await db.Orders.Where(x => x.Id == orderId && x.Status == OrderStatus.AwaitingPayment)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, OrderStatus.Cancelled), ct);
         if (changed == 0) return false;
+        var dropshipping = await db.Orders.AsNoTracking().Where(x => x.Id == orderId).Select(x => x.Dropshipping).SingleAsync(ct);
         var items = await db.OrderItems.AsNoTracking().Where(x => x.OrderId == orderId).ToListAsync(ct);
-        foreach (var item in items.OrderBy(x => x.ProductId))
+        foreach (var item in items.Where(_ => !dropshipping).OrderBy(x => x.ProductId))
         {
             var released = await db.Inventory.Where(x => x.ProductId == item.ProductId && x.Reserved >= item.Quantity)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Reserved, x => x.Reserved - item.Quantity), ct);

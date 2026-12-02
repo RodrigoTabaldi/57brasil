@@ -73,8 +73,8 @@ public sealed class CatalogFiltersTests
         var child = new Category { Name = "Pastilhas", Slug = $"pastilhas-{suffix}", Parent = parent };
         var brand = new Brand { Name = "Marca teste", Slug = $"marca-{suffix}" };
         var products = new[] {
-            new Product { Name = "Primeiro", Slug = $"primeiro-{suffix}", Sku = $"A-{suffix}", Category = child, Brand = brand, Price = 20, Published = true, Description = "termo exclusivo", Inventory = new InventoryItem { OnHand = 1 } },
-            new Product { Name = "Segundo", Slug = $"segundo-{suffix}", Sku = $"B-{suffix}", Category = child, Brand = brand, Price = 10, Published = true, Description = "termo exclusivo", Inventory = new InventoryItem { OnHand = 1 } }
+            new Product { Name = "Primeiro", Slug = $"primeiro-{suffix}", Sku = $"A-{suffix}", Category = child, Brand = brand, Price = 20, Published = true, PriceSourceReference = "Tabela de preços", Description = "termo exclusivo", Inventory = new InventoryItem { OnHand = 1 } },
+            new Product { Name = "Segundo", Slug = $"segundo-{suffix}", Sku = $"B-{suffix}", Category = child, Brand = brand, Price = 10, Published = true, PriceSourceReference = "Tabela de preços", Description = "termo exclusivo", Inventory = new InventoryItem { OnHand = 1 } }
         };
         await using (var db = new StoreDbContext(options)) { await db.Database.MigrateAsync(); db.Products.AddRange(products); await db.SaveChangesAsync(); }
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
@@ -174,15 +174,15 @@ public sealed class CatalogFiltersTests
     }
 
     [Fact]
-    public async Task Price_stock_and_facets_use_the_same_database_filters()
+    public async Task Price_and_facets_ignore_own_stock_and_use_the_same_database_filters()
     {
         var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
             ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
         var options = new DbContextOptionsBuilder<StoreDbContext>().UseNpgsql(connection).Options;
         var category = new Category { Name = "Teste", Slug = $"teste-{Guid.NewGuid():N}" };
         var brand = new Brand { Name = "Teste", Slug = $"teste-{Guid.NewGuid():N}" };
-        var available = new Product { Name = "Peça disponível", Slug = $"teste-{Guid.NewGuid():N}", Sku = $"TEST-{Guid.NewGuid():N}", Category = category, Brand = brand, Price = 10m, Published = true, Inventory = new InventoryItem { OnHand = 1 } };
-        var unavailable = new Product { Name = "Peça indisponível", Slug = $"teste-{Guid.NewGuid():N}", Sku = $"TEST-{Guid.NewGuid():N}", Category = category, Brand = brand, Price = 20m, Published = true, Inventory = new InventoryItem { OnHand = 0 } };
+        var available = new Product { Name = "Peça disponível", Slug = $"teste-{Guid.NewGuid():N}", Sku = $"TEST-{Guid.NewGuid():N}", Category = category, Brand = brand, Price = 10m, PriceSourceReference = "Tabela de preços", Published = true, Inventory = new InventoryItem { OnHand = 1 } };
+        var unavailable = new Product { Name = "Peça sem estoque próprio", Slug = $"teste-{Guid.NewGuid():N}", Sku = $"TEST-{Guid.NewGuid():N}", Category = category, Brand = brand, Price = 20m, PriceSourceReference = "Tabela de preços", Published = true, Inventory = new InventoryItem { OnHand = 0 } };
         var draft = new Product { Name = "Peça em cadastro", Slug = $"teste-{Guid.NewGuid():N}", Sku = $"TEST-{Guid.NewGuid():N}", Category = category, Brand = brand, Price = 25m, CatalogVisible = true, Inventory = new InventoryItem { OnHand = 0 } };
         await using (var setup = new StoreDbContext(options))
         {
@@ -204,12 +204,12 @@ public sealed class CatalogFiltersTests
         Assert.NotNull(facets);
         Assert.Equal(category.Slug, Assert.Single(facets.Categories).Slug);
         Assert.Equal(1, Assert.Single(facets.Brands).Count);
-        Assert.Equal(1, (await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?category={category.Slug}"))!.Total);
-        Assert.Equal(1, (await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?category={category.Slug}&approvedOnly=true"))!.Total);
-        Assert.Equal(1, (await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?category={category.Slug}&approvedOnly=false"))!.Total);
+        Assert.Equal(2, (await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?category={category.Slug}"))!.Total);
+        Assert.Equal(2, (await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?category={category.Slug}&approvedOnly=true"))!.Total);
+        Assert.Equal(2, (await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?category={category.Slug}&approvedOnly=false"))!.Total);
         var approvedFacets = await client.GetFromJsonAsync<Facets>($"/api/v1/products/facets?category={category.Slug}&approvedOnly=true");
-        Assert.Equal(1, Assert.Single(approvedFacets!.Categories).Count);
-        Assert.Equal(1, Assert.Single(approvedFacets.Brands).Count);
+        Assert.Equal(2, Assert.Single(approvedFacets!.Categories).Count);
+        Assert.Equal(2, Assert.Single(approvedFacets.Brands).Count);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/products?minPrice=20&maxPrice=10")).StatusCode);
     }
 

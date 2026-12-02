@@ -24,7 +24,10 @@ public sealed class MelhorEnvioShippingProvider(HttpClient client, string token,
         var options = new List<ShippingOption>();
         foreach (var item in json.RootElement.EnumerateArray())
         {
-            if (!item.TryGetProperty("id", out var id) || !item.TryGetProperty("name", out var name) || !item.TryGetProperty("custom_price", out var price) || !item.TryGetProperty("custom_delivery_time", out var days)) continue;
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("id", out var id) || id.ValueKind is not (JsonValueKind.String or JsonValueKind.Number) ||
+                !item.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String ||
+                !item.TryGetProperty("custom_price", out var price) || price.ValueKind is not (JsonValueKind.String or JsonValueKind.Number) ||
+                !item.TryGetProperty("custom_delivery_time", out var days) || days.ValueKind != JsonValueKind.Number) continue;
             var priceText = price.ValueKind == JsonValueKind.String ? price.GetString() : price.GetRawText();
             if (!decimal.TryParse(priceText, NumberStyles.Number, CultureInfo.InvariantCulture, out var value) || value < 0 || !days.TryGetInt32(out var deliveryDays) || deliveryDays < 0) continue;
             var serviceId = id.ValueKind == JsonValueKind.String ? id.GetString() : id.GetRawText();

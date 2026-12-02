@@ -26,7 +26,6 @@ public sealed class ProductPublicationPolicyTests
 
     [Theory]
     [InlineData(null, "Nota fiscal 123", "Catálogo fabricante 5")]
-    [InlineData("Tabela preço 4", null, "Catálogo fabricante 5")]
     [InlineData("Tabela preço 4", "Nota fiscal 123", null)]
     public void Publication_requires_document_references(string? priceSource, string? stockSource, string? compatibilitySource)
     {
@@ -36,6 +35,14 @@ public sealed class ProductPublicationPolicyTests
         product.StockSourceReference = stockSource;
         product.CompatibilitySourceReference = compatibilitySource;
         Assert.False(ProductPublicationPolicy.CanPublish(product, "marca-real"));
+    }
+
+    [Fact]
+    public void Publication_does_not_require_own_stock_reference()
+    {
+        var product = Product(10, 1, 1, 1, 1);
+        product.StockSourceReference = null;
+        Assert.True(ProductPublicationPolicy.CanPublish(product, "marca-real"));
     }
 
     [Fact]

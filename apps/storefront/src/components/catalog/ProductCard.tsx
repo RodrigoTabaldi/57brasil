@@ -20,7 +20,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
       <div className="product-card-bottom"><strong>{formatPrice(product.price)}</strong><span className="stock-ok">Disponível</span></div>
       <div className="product-card-actions">
         <Link className="showcase-card-link" href={detailUrl}>Ver detalhes <ArrowUpRight size={16} aria-hidden="true" /></Link>
-        <AddToCart compact productId={product.id} available={product.available} price={product.price} slug={product.slug} />
+        <AddToCart compact productId={product.id} price={product.price} slug={product.slug} />
       </div>
     </div>
   </article>;
