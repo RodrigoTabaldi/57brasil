@@ -50,3 +50,15 @@ COMMIT;
 ```
 
 A primeira consulta retorna apenas existência, sem identidade ou credenciais. Compare os IDs retornados com os nomes dos arquivos de migration no repositório correspondente à versão implantada (exclua `.Designer.cs` e o snapshot). Migrations presentes no código e ausentes no histórico estão pendentes; IDs presentes apenas no banco indicam divergência de versão. A consulta não prova que a conta consegue autenticar, nem detecta alterações manuais de esquema. Um erro de permissão ou tabela ausente não significa que não haja administrador. Não execute migrations nem bootstrap para fazer essa verificação.
+
+## Linha de base local (2 de dezembro de 2026)
+
+Ambiente verificado: Windows, Node.js 24.19.0, npm 11.17.0, SDK .NET 10.0.402 e Docker 29.8.0. O Compose de teste usa PostgreSQL 17, Redis 7 e RabbitMQ 4. O executável `psql` não estava instalado no host; o PostgreSQL foi acessível pelo container e pela API.
+
+Foram executados `npm ci --prefix apps/storefront`, `npm run typecheck --prefix apps/storefront`, `npm test --prefix apps/storefront`, `npm run build --prefix apps/storefront`, `dotnet test backend/tests/Brasil57.UnitTests/Brasil57.UnitTests.csproj`, `dotnet test backend/tests/Brasil57.IntegrationTests/Brasil57.IntegrationTests.csproj` e `dotnet build backend/src/Brasil57.Worker/Brasil57.Worker.csproj`. A primeira execução de integração sem variáveis de teste falhou como esperado; outra execução encontrou CPF fixo de teste já cadastrado. A suíte foi ajustada para ser repetível sem apagar dados.
+
+O frontend iniciou em `http://localhost:3000`, a API em `http://127.0.0.1:5250` e `/health/ready` respondeu 200. O worker iniciou com `Payment__EnableWebhook=false`; nesse modo ele não processa notificações de pagamento. Para repetir, use o Compose de teste e as variáveis `BRASIL57_TEST_*` indicados acima, defina `ConnectionStrings__Default` para um banco descartável já migrado e inicie API, worker e frontend conforme os comandos deste guia e do README. Não use credenciais nem serviços de produção.
+
+Para testar recuperação sem enviar e-mails reais, execute um capturador SMTP local, por exemplo `docker run -d --name brasil57-local-mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:18025:8025 axllent/mailpit`. Na sessão da API em Development, configure `Smtp__Host=127.0.0.1`, `Smtp__Port=1025`, `Smtp__From=teste@example.test`, `Smtp__EnableSsl=false` e `Storefront__Url=http://localhost:3000`. A opção de desativar TLS só tem efeito em Development; fora dele TLS continua obrigatório. Use apenas endereços `example.test` e confira as mensagens no Mailpit local. Cadastro, recebimento da mensagem e redefinição de senha foram verificados com esse arranjo. A configuração SMTP real continua pendente e depende de provedor externo.
+
+Resultado final: 36 testes de frontend, 23 testes unitários e 23 testes de integração passaram; verificação de tipos e builds de frontend, API e worker também passaram. O cadastro com nome ausente, e-mail duplicado, atualização do perfil e isolamento de sessões foram exercitados pelos testes de integração. As mensagens de erro de rede e sessão expirada foram verificadas pelos testes de interface.

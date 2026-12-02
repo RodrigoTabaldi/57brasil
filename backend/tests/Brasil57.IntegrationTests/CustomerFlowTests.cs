@@ -40,9 +40,8 @@ public sealed class CustomerFlowTests
         Assert.Equal(HttpStatusCode.OK, (await customer.GetAsync("/api/v1/products")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await customer.GetAsync("/api/v1/cart")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Add(customer, productId, Guid.NewGuid().ToString())).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await Post(customer, "/api/v1/account/register", new { fullName = "Cliente Teste", email, phone = "+5566996308666", cpf = "52998224725", password = "StrongPassword1!", confirmPassword = "StrongPassword1!" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post(customer, "/api/v1/account/register", new { fullName = "Cliente Teste", email, phone = "+5566996308666", cpf = (string?)null, password = "StrongPassword1!", confirmPassword = "StrongPassword1!" })).StatusCode);
         Assert.Equal("66996308666", (await customer.GetFromJsonAsync<ProfileResponse>("/api/v1/account/me"))!.PhoneNumber);
-        Assert.Equal(HttpStatusCode.Conflict, (await Post(other, "/api/v1/account/register", new { fullName = "Outro Cliente", email = otherEmail, phone = "11999999998", cpf = "52998224725", password = "StrongPassword1!", confirmPassword = "StrongPassword1!" })).StatusCode);
         var key = Guid.NewGuid().ToString();
         var requests = await Task.WhenAll(Add(customer, productId, key), Add(customer, productId, key));
         Assert.All(requests, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
@@ -56,6 +55,10 @@ public sealed class CustomerFlowTests
         Assert.Equal(email, (await customer.GetFromJsonAsync<ProfileResponse>("/api/v1/account/me"))!.Email);
         Assert.Single((await customer.GetFromJsonAsync<CartResponse>("/api/v1/cart"))!.Items);
         Assert.Equal(HttpStatusCode.OK, (await Post(other, "/api/v1/account/register", new { fullName = "Outro Cliente", email = otherEmail, phone = "11999999998", cpf = (string?)null, password = "StrongPassword1!", confirmPassword = "StrongPassword1!" })).StatusCode);
+        using (var invalid = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/account/me") { Content = JsonContent.Create(new { fullName = (string?)null, phone = "11999999998", cpf = (string?)null }) }) { invalid.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.BadRequest, (await other.SendAsync(invalid)).StatusCode); }
+        using (var update = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/account/me") { Content = JsonContent.Create(new { fullName = "Outro Atualizado", phone = "11999999998", cpf = (string?)null }) }) { update.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.OK, (await other.SendAsync(update)).StatusCode); }
+        Assert.Equal(email, (await customer.GetFromJsonAsync<ProfileResponse>("/api/v1/account/me"))!.Email);
+        Assert.Equal(otherEmail, (await other.GetFromJsonAsync<ProfileResponse>("/api/v1/account/me"))!.Email);
         Assert.Empty((await other.GetFromJsonAsync<CartResponse>("/api/v1/cart"))!.Items);
         var orderInput = new { address = new { cep = "01001000", street = "Rua histórica", number = "1", complement = (string?)null, neighborhood = "Centro", city = "São Paulo", state = "SP" }, shippingServiceId = "delivery", shippingTotal = 0, itemsTotal = 0 };
         var orderKey = Guid.NewGuid().ToString("N");
@@ -90,6 +93,18 @@ public sealed class CustomerFlowTests
         Assert.Equal(HttpStatusCode.NoContent, (await Post(customer, "/api/v1/account/reset-password", new { email, token, password = "NewStrongPassword1!" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(customer, "/api/v1/account/reset-password", new { email, token, password = "AnotherPassword1!" })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await customer.GetAsync("/api/v1/account/me")).StatusCode);
+    }
+    [Fact]
+    public async Task Registration_rejects_missing_name_and_duplicate_email()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE") ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE.");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Default", connection));
+        using var client = factory.CreateClient();
+        var email = $"duplicate-{Guid.NewGuid():N}@example.test";
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, "/api/v1/account/register", new { fullName = (string?)null, email, phone = "11999999999", cpf = (string?)null, password = "StrongPassword1!", confirmPassword = "StrongPassword1!" })).StatusCode);
+        var input = new { fullName = "Cliente Teste", email, phone = "11999999999", cpf = (string?)null, password = "StrongPassword1!", confirmPassword = "StrongPassword1!" };
+        Assert.Equal(HttpStatusCode.OK, (await Post(client, "/api/v1/account/register", input)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, "/api/v1/account/register", input)).StatusCode);
     }
     static async Task<HttpResponseMessage> Post(HttpClient client, string path, object body)
     {

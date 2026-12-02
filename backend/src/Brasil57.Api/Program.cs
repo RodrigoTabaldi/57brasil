@@ -87,7 +87,7 @@ if (args.Contains("--migrate", StringComparer.Ordinal))
     return;
 }
 app.UseForwardedHeaders();
-app.UseExceptionHandler();
+app.UseExceptionHandler(new ExceptionHandlerOptions { StatusCodeSelector = exception => exception is BadHttpRequestException badRequest ? badRequest.StatusCode : StatusCodes.Status500InternalServerError });
 app.Use(async (context, next) => {
     if (context.Request.Path.StartsWithSegments("/api/v1/account") || context.Request.Path.StartsWithSegments("/api/v1/admin") || context.Request.Path.StartsWithSegments("/api/v1/cart") || context.Request.Path.StartsWithSegments("/api/v1/orders") || context.Request.Path.Value?.Contains("/purchase-requests", StringComparison.Ordinal) == true)
         context.Response.Headers.CacheControl = "no-store";
