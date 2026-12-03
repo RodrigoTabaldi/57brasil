@@ -25,6 +25,14 @@ public sealed class CustomerOrderTests
         var cart = new Cart { UserId = user.Id, Items = [new CartItem { Product = product, Quantity = 2, ReviewedUnitPrice = product.Price }] };
         await using (var db = new StoreDbContext(options)) { await db.Database.MigrateAsync(); db.Users.Add(user); db.Carts.Add(cart); await db.SaveChangesAsync(); }
         var key = Guid.NewGuid().ToString("N");
+        await using (var db = new StoreDbContext(options)) {
+            var staleReview = new[] { new OrderReviewItem(product.Id, 1, product.Price) };
+            Assert.Equal(ReserveOrderOutcome.Conflict, (await new CustomerOrderService(db, new Shipping()).CreateAsync(user.Id, Address, "delivery", Guid.NewGuid().ToString("N"), CancellationToken.None, staleReview)).Outcome);
+        }
+        await using (var db = new StoreDbContext(options)) {
+            var review = new[] { new OrderReviewItem(product.Id, 2, product.Price) };
+            Assert.Equal(ReserveOrderOutcome.Conflict, (await new CustomerOrderService(db, new Shipping()).CreateAsync(user.Id, Address, "delivery", Guid.NewGuid().ToString("N"), CancellationToken.None, review, 1m)).Outcome);
+        }
         async Task<ReserveOrderResult> Create(string k, OrderDeliveryAddress a) { await using var db = new StoreDbContext(options); return await new CustomerOrderService(db, new Shipping()).CreateAsync(user.Id, a, "delivery", k, CancellationToken.None); }
         var results = await Task.WhenAll(Create(key, Address), Create(key, Address));
         Assert.Contains(results, x => x.Outcome == ReserveOrderOutcome.Created);
@@ -34,13 +42,14 @@ public sealed class CustomerOrderTests
         Assert.Equal(ReserveOrderOutcome.EmptyCart, (await Create(Guid.NewGuid().ToString("N"), Address)).Outcome);
         await Assert.ThrowsAsync<ArgumentException>(() => Create(Guid.NewGuid().ToString("N"), Address with { Cep = "123" }));
         await Assert.ThrowsAsync<ArgumentException>(() => Create(Guid.NewGuid().ToString("N"), Address with { State = "XX" }));
-        await using (var db = new StoreDbContext(options)) { var p = await db.Products.SingleAsync(x => x.Id == product.Id); p.Name = "Alterado"; p.Price = 99; var u = await db.Users.SingleAsync(x => x.Id == user.Id); u.FullName = "Alterado"; await db.SaveChangesAsync(); }
+        var originalSku = product.Sku;
+        await using (var db = new StoreDbContext(options)) { var p = await db.Products.SingleAsync(x => x.Id == product.Id); p.Name = "Alterado"; p.Sku = $"changed-{Guid.NewGuid():N}"; p.Price = 99; var u = await db.Users.SingleAsync(x => x.Id == user.Id); u.FullName = "Alterado"; u.Email = $"changed-{Guid.NewGuid():N}@example.test"; u.PhoneNumber = "11888888888"; await db.SaveChangesAsync(); }
         await using var verify = new StoreDbContext(options);
         var order = await verify.Orders.Include(x => x.Items).SingleAsync(x => x.Id == results[0].OrderId);
-        Assert.Equal("Nome original", order.BuyerName); Assert.Equal("Rua original", order.ShippingStreet);
+        Assert.Equal(user.Id, order.BuyerAccountId); Assert.Equal("Nome original", order.BuyerName); Assert.Equal(user.Email, order.BuyerEmail); Assert.Equal(user.PhoneNumber, order.BuyerPhone); Assert.Equal("Rua original", order.ShippingStreet);
         Assert.Equal("delivery", order.ShippingServiceId); Assert.Equal("Entrega", order.ShippingServiceName);
         Assert.Equal(40m, order.ItemsTotal); Assert.Equal(7.50m, order.ShippingTotal);
-        Assert.Equal("Original", Assert.Single(order.Items).Name); Assert.Equal(20m, order.Items[0].UnitPrice);
+        Assert.Equal("Original", Assert.Single(order.Items).Name); Assert.Equal(originalSku, order.Items[0].Sku); Assert.Equal(2, order.Items[0].Quantity); Assert.Equal(20m, order.Items[0].UnitPrice);
         Assert.Equal(0, await verify.Inventory.Where(x => x.ProductId == product.Id).Select(x => x.Reserved).SingleAsync());
         Assert.Empty(await verify.CartItems.Where(x => x.CartId == cart.Id).ToListAsync());
         await using (var db = new StoreDbContext(options)) { db.CartItems.Add(new CartItem { CartId = cart.Id, ProductId = product.Id, Quantity = 1, ReviewedUnitPrice = 99m }); await db.SaveChangesAsync(); }

@@ -12,7 +12,7 @@ namespace Brasil57.Infrastructure;
 public sealed class CustomerOrderService(StoreDbContext db, IShippingProvider shipping)
 {
     static readonly HashSet<string> States = new(StringComparer.Ordinal) { "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO" };
-    public async Task<ReserveOrderResult> CreateAsync(Guid userId, OrderDeliveryAddress address, string serviceId, string key, CancellationToken ct)
+    public async Task<ReserveOrderResult> CreateAsync(Guid userId, OrderDeliveryAddress address, string serviceId, string key, CancellationToken ct, IReadOnlyList<OrderReviewItem>? reviewedItems = null, decimal? reviewedShippingPrice = null)
     {
         static bool Text(string? value, int max) => !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= max;
         if (userId == Guid.Empty || address is null || address.Cep is not { Length: 8 } || !address.Cep.All(char.IsAsciiDigit) ||
@@ -22,7 +22,8 @@ public sealed class CustomerOrderService(StoreDbContext db, IShippingProvider sh
             throw new ArgumentException("Dados do pedido inválidos.");
         address = address with { Street = address.Street.Trim(), Number = address.Number.Trim(), Complement = address.Complement?.Trim(), Neighborhood = address.Neighborhood.Trim(), City = address.City.Trim(), State = address.State.ToUpperInvariant() };
         serviceId = serviceId.Trim();
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { userId, address, serviceId }))));
+        var request = reviewedItems is null && reviewedShippingPrice is null ? JsonSerializer.Serialize(new { userId, address, serviceId }) : JsonSerializer.Serialize(new { userId, address, serviceId, reviewedItems, reviewedShippingPrice });
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request)));
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({userId.ToString()}))", ct);
         var prior = await db.Orders.AsNoTracking().Where(x => x.IdempotencyKey == key).Select(x => new { x.Id, x.RequestHash }).FirstOrDefaultAsync(ct);
@@ -32,6 +33,9 @@ public sealed class CustomerOrderService(StoreDbContext db, IShippingProvider sh
             throw new ArgumentException("Dados da conta incompletos.");
         var cart = await db.Carts.Include(x => x.Items).SingleOrDefaultAsync(x => x.UserId == userId && x.ExpiresAt > DateTimeOffset.UtcNow, ct);
         if (cart is null || cart.Items.Count == 0) return new(ReserveOrderOutcome.EmptyCart, null);
+        if (reviewedItems is not null && (reviewedItems.Count != cart.Items.Count || reviewedItems.Select(x => x.ProductId).Distinct().Count() != reviewedItems.Count ||
+            cart.Items.Any(i => !reviewedItems.Any(r => r.ProductId == i.ProductId && r.Quantity == i.Quantity && r.UnitPrice == i.ReviewedUnitPrice))))
+            return new(ReserveOrderOutcome.Conflict, null);
         // Lock product records until commit so the quote and snapshot use the same database values.
         foreach (var id in cart.Items.Select(x => x.ProductId).Order())
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"Products\" WHERE \"Id\" = {id} FOR SHARE", ct);
@@ -45,6 +49,7 @@ public sealed class CustomerOrderService(StoreDbContext db, IShippingProvider sh
         if (matches.Length != 1 || !Text(matches[0].Name, 200) || matches[0].Price < 0 || matches[0].Price > 9999999999.99m || decimal.Round(matches[0].Price, 2) != matches[0].Price || matches[0].DeliveryDays < 0)
             return new(ReserveOrderOutcome.Conflict, null);
         var selected = matches[0];
+        if (reviewedShippingPrice is not null && selected.Price != reviewedShippingPrice) return new(ReserveOrderOutcome.Conflict, null);
         var total = cart.Items.Sum(i => products[i.ProductId].Price * i.Quantity);
         if (total > 9999999999.99m || total + selected.Price > 9999999999.99m) return new(ReserveOrderOutcome.Conflict, null);
         var order = new Order { CartId = cart.Id, BuyerAccountId = userId, BuyerName = user.FullName.Trim(), BuyerEmail = user.Email!, BuyerPhone = user.PhoneNumber!.Trim(),
@@ -64,3 +69,5 @@ public sealed class CustomerOrderService(StoreDbContext db, IShippingProvider sh
         return new(ReserveOrderOutcome.Created, order.Id);
     }
 }
+
+public sealed record OrderReviewItem(Guid ProductId, int Quantity, decimal UnitPrice);

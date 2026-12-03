@@ -1,5 +1,6 @@
-﻿"use client";
+"use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { AuthModal, currentUser } from "@/components/ui/AuthModal";
 type User = { fullName: string; email: string; phoneNumber: string; cpf: string | null };
 const networkError = "Não foi possível conectar ao serviço de contas. Verifique sua conexão e tente novamente.";
@@ -33,5 +34,5 @@ export default function AccountPage() {
       if (r.ok) setReset(null);
     } catch { setMessage(networkError); }
   }
-  return <main id="main-content" className="container empty-page"><h1>Minha conta</h1>{message && <p role="status">{message}</p>}{reset ? <form onSubmit={changePassword}><label>Nova senha<input name="password" type="password" autoComplete="new-password" minLength={12} required /></label><button type="submit">Redefinir senha</button></form> : loading ? <p>Carregando...</p> : user ? <form onSubmit={save}><p>{user.email}</p><label>Nome completo<input name="fullName" defaultValue={user.fullName} required minLength={2} maxLength={160} /></label><label>Celular<input name="phone" defaultValue={user.phoneNumber} inputMode="tel" autoComplete="tel" required pattern="[0-9() +.-]{10,20}" /></label><label>CPF (opcional)<input name="cpf" defaultValue={user.cpf ?? ""} inputMode="numeric" pattern="[0-9.\-]{11,14}" /></label><button type="submit">Salvar dados</button></form> : <><p>Entre para ver seus dados e seu carrinho.</p><button type="button" onClick={() => setOpen(true)}>Entrar ou criar conta</button></>}{open && <AuthModal onClose={() => setOpen(false)} onSuccess={async () => { setUser(await currentUser() as User); setOpen(false); }} />}</main>;
+  return <main id="main-content" className="container empty-page"><h1>Minha conta</h1>{user && <p><Link href="/pedidos">Meus pedidos</Link></p>}{message && <p role="status">{message}</p>}{reset ? <form onSubmit={changePassword}><label>Nova senha<input name="password" type="password" autoComplete="new-password" minLength={12} required /></label><button type="submit">Redefinir senha</button></form> : loading ? <p>Carregando...</p> : user ? <form onSubmit={save}><p>{user.email}</p><label>Nome completo<input name="fullName" defaultValue={user.fullName} required minLength={2} maxLength={160} /></label><label>Celular<input name="phone" defaultValue={user.phoneNumber} inputMode="tel" autoComplete="tel" required pattern="[0-9 +.\(\)\-]{10,20}" /></label><label>CPF (opcional)<input name="cpf" defaultValue={user.cpf ?? ""} inputMode="numeric" pattern="[0-9.\-]{11,14}" /></label><button type="submit">Salvar dados</button></form> : <><p>Entre para ver seus dados e seu carrinho.</p><button type="button" onClick={() => setOpen(true)}>Entrar ou criar conta</button></>}{open && <AuthModal onClose={() => setOpen(false)} onSuccess={async () => { setUser(await currentUser() as User); setOpen(false); }} />}</main>;
 }

@@ -36,13 +36,17 @@ public sealed class OrderEndpointTests
         if (key is not null) request.Headers.Add("Idempotency-Key", key);
         return request;
     }
-    static async Task<(WebApplicationFactory<Program> Factory, HttpClient Client, Guid CartId, Guid ItemId)> Setup(Shipping shipping)
+    static async Task<(WebApplicationFactory<Program> Factory, HttpClient Client, Guid CartId, Guid ItemId)> Setup(Shipping shipping, string environment = "Testing")
     {
         var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE") ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE.");
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.UseEnvironment(environment);
             builder.UseSetting("ConnectionStrings:Default", connection);
             builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"orders-api-{Guid.NewGuid():N}"));
-            builder.ConfigureServices(services => services.AddSingleton<IShippingProvider>(shipping));
+            builder.ConfigureServices(services => {
+                services.AddSingleton<IShippingProvider>(shipping);
+                services.ConfigureApplicationCookie(options => options.Cookie.SecurePolicy = Microsoft.AspNetCore.Http.CookieSecurePolicy.SameAsRequest);
+            });
         });
         var email = $"orders-{Guid.NewGuid():N}@example.test";
         Guid cartId, itemId;
@@ -61,6 +65,22 @@ public sealed class OrderEndpointTests
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(login)).StatusCode);
         return (factory, client, cartId, itemId);
     }
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task Order_creation_is_disabled_outside_testing(string environment)
+    {
+        var (factory, client, cartId, _) = await Setup(new Shipping(), environment);
+        using (factory) using (client)
+        {
+            using var request = Request(HttpMethod.Post, "/api/v1/orders", ValidOrder, Guid.NewGuid().ToString("N"));
+            Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(request)).StatusCode);
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+            Assert.False(await db.Orders.AnyAsync(x => x.CartId == cartId));
+            Assert.Equal(1, await db.CartItems.CountAsync(x => x.CartId == cartId));
+        }
+    }
     [Fact]
     public async Task Invalid_requests_and_shipping_failure_do_not_create_order_or_empty_cart()
     {
@@ -70,6 +90,7 @@ public sealed class OrderEndpointTests
         {
             var key = Guid.NewGuid().ToString("N");
             using (var invalidOrigin = Request(HttpMethod.Post, "/api/v1/orders", ValidOrder, key, "http://evil.example")) Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(invalidOrigin)).StatusCode);
+            using (var differentAccount = Request(HttpMethod.Post, "/api/v1/orders", new { accountId = Guid.NewGuid(), address = new { cep = "01001000", street = "Rua A", number = "10", neighborhood = "Centro", city = "São Paulo", state = "SP" }, shippingServiceId = "delivery" }, key)) Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(differentAccount)).StatusCode);
             using (var missingKey = Request(HttpMethod.Post, "/api/v1/orders", ValidOrder)) Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(missingKey)).StatusCode);
             using (var invalid = Request(HttpMethod.Post, "/api/v1/orders", InvalidOrder, key)) Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(invalid)).StatusCode);
             using (var failure = Request(HttpMethod.Post, "/api/v1/orders", ValidOrder, key)) Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.SendAsync(failure)).StatusCode);
