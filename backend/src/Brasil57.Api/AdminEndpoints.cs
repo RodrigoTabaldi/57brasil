@@ -66,8 +66,9 @@ public static partial class AdminEndpoints
             return Results.Ok(new { total = await query.CountAsync(ct), page = currentPage, pageSize = 50,
                 items = await query.OrderBy(x => x.Email).ThenBy(x => x.Id).Skip((currentPage - 1) * 50).Take(50).Select(x => new { x.Id, x.FullName, x.Email, x.EmailConfirmed, x.LockoutEnd }).ToListAsync(ct) });
         });
-        protectedAdmin.MapGet("/orders", async (StoreDbContext db, int? page, string? status, string? q, CancellationToken ct) => {
+        protectedAdmin.MapGet("/orders", async (StoreDbContext db, int? page, string? status, string? q, string? supplierStatus, CancellationToken ct) => {
             var currentPage = Math.Clamp(page ?? 1, 1, 100000);
+            if (supplierStatus is not (null or "" or "Pending" or "Confirmed" or "Unavailable" or "NotRequested")) return Results.BadRequest();
             if (status is not (null or "" or "paid" or "pending" or "cancelled")) return Results.BadRequest();
             if (q?.Length > 120) return Results.BadRequest();
             var query = db.Orders.AsNoTracking();
@@ -77,14 +78,29 @@ public static partial class AdminEndpoints
                 var pattern = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
                 query = query.Where(x => x.Id == id || x.BuyerAccountId == id || EF.Functions.ILike(x.BuyerEmail, pattern) || (x.BuyerName != null && EF.Functions.ILike(x.BuyerName, pattern)) || (x.BuyerPhone != null && EF.Functions.ILike(x.BuyerPhone, pattern)));
             }
+            if (!string.IsNullOrEmpty(supplierStatus) && Enum.TryParse<SupplierStatus>(supplierStatus, out var supplierFilter)) query = query.Where(x => x.SupplierStatus == supplierFilter);
             if (status == "paid") query = query.Where(x => x.Status == OrderStatus.Paid);
             if (status == "pending") query = query.Where(x => x.Status == OrderStatus.AwaitingPayment);
             if (status == "cancelled") query = query.Where(x => x.Status == OrderStatus.Cancelled);
             return Results.Ok(new { total = await query.CountAsync(ct), page = currentPage, pageSize = 25,
                 items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id).Skip((currentPage - 1) * 25).Take(25)
                     .Select(x => new { x.Id, Status = x.Status == OrderStatus.Paid ? "paid" : x.Status == OrderStatus.Cancelled ? "cancelled" : "pending", x.BuyerEmail, x.BuyerAccountId, x.BuyerName, x.BuyerPhone, x.ShippingAddress, x.ShippingCep, x.ShippingStreet, x.ShippingNumber, x.ShippingComplement, x.ShippingNeighborhood, x.ShippingCity, x.ShippingState, x.ShippingServiceId, x.ShippingServiceName, x.ShippingDeliveryDays, x.ItemsTotal, x.ShippingTotal, Total = x.ItemsTotal + x.ShippingTotal, x.CreatedAt, x.PaidAt,
+                        SupplierStatus = x.SupplierStatus.ToString(), SupplierEvents = x.SupplierEvents.OrderByDescending(e => e.CreatedAt).Select(e => new { Status = e.Status.ToString(), e.ActorId, e.CreatedAt, e.Details }).ToList(),
                         AccountName = x.BuyerName,
                         Items = x.Items.Select(i => new { i.Sku, i.Name, i.Quantity, i.UnitPrice }).ToList() }).ToListAsync(ct) });
+        });
+        protectedAdmin.MapPost("/orders/{id:guid}/supplier-confirmation", async (Guid id, HttpContext context, SupplierConfirmationInput input, StoreDbContext db, CancellationToken ct) => {
+            if (!SameOrigin(context)) return Results.StatusCode(403);
+            if (input.Status is not ("Pending" or "Confirmed" or "Unavailable") || string.IsNullOrWhiteSpace(input.Details) || input.Details.Trim().Length > 500) return Results.BadRequest();
+            var order = await db.Orders.SingleOrDefaultAsync(x => x.Id == id, ct);
+            if (order is null) return Results.NotFound();
+            var next = Enum.Parse<SupplierStatus>(input.Status);
+            if (!SupplierConfirmationPolicy.CanTransition(order.SupplierStatus, next)) return Results.Conflict(new { message = "Transi??o operacional inv?lida. Atualize a p?gina." });
+            var actor = Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            order.SupplierStatus = next;
+            db.SupplierConfirmationEvents.Add(new SupplierConfirmationEvent { OrderId = id, Status = next, ActorId = actor, Details = input.Details.Trim() });
+            try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(new { message = "Pedido alterado por outro administrador. Atualize a p?gina." }); }
+            return Results.NoContent();
         });
         protectedAdmin.MapGet("/part-type-purchase-requests", async (StoreDbContext db, int? page, CancellationToken ct) => {
             var currentPage = Math.Clamp(page ?? 1, 1, 100000);
@@ -296,3 +312,5 @@ public sealed record UpdateProduct(string? Name, decimal? Price, bool? Published
 public sealed record StockAdjustment(int Delta, string SourceReference, string Reason);
 
 
+
+public sealed record SupplierConfirmationInput(string? Status, string? Details);
