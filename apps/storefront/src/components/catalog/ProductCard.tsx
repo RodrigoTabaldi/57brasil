@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Package } from "lucide-react";
 import { formatPrice, type ProductSummary } from "@/lib/catalog";
+import { AddToCart } from "@/components/ui/AddToCart";
 import { CatalogImage } from "@/components/catalog/CatalogImage";
 
 export function ProductCard({ product }: { product: ProductSummary }) {
@@ -19,6 +20,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
       <div className="product-card-bottom"><strong>{formatPrice(product.price)}</strong></div>
       <div className="product-card-actions">
         <Link className="showcase-card-link" href={detailUrl}>Ver detalhes <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        <AddToCart productId={product.id} cartOnly />
       </div>
     </div>
   </article>;

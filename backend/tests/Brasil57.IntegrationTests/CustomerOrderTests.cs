@@ -22,7 +22,7 @@ public sealed class CustomerOrderTests
         var options = Options();
         var user = new StoreUser { Id = Guid.NewGuid(), UserName = $"u-{Guid.NewGuid():N}", FullName = "Nome original", Email = $"{Guid.NewGuid():N}@example.test", PhoneNumber = "11999999999" };
         var product = new Product { Name = "Original", Slug = $"p-{Guid.NewGuid():N}", Sku = $"sku-{Guid.NewGuid():N}", Category = new Category { Name = "Teste", Slug = $"c-{Guid.NewGuid():N}" }, Brand = new Brand { Name = "Teste", Slug = $"b-{Guid.NewGuid():N}" }, Price = 20, PriceSourceReference = "fonte", Published = true, WeightKg = 1, HeightCm = 1, WidthCm = 1, LengthCm = 1, Inventory = new InventoryItem { OnHand = 0 } };
-        var cart = new Cart { UserId = user.Id, Items = [new CartItem { Product = product, Quantity = 2 }] };
+        var cart = new Cart { UserId = user.Id, Items = [new CartItem { Product = product, Quantity = 2, ReviewedUnitPrice = product.Price }] };
         await using (var db = new StoreDbContext(options)) { await db.Database.MigrateAsync(); db.Users.Add(user); db.Carts.Add(cart); await db.SaveChangesAsync(); }
         var key = Guid.NewGuid().ToString("N");
         async Task<ReserveOrderResult> Create(string k, OrderDeliveryAddress a) { await using var db = new StoreDbContext(options); return await new CustomerOrderService(db, new Shipping()).CreateAsync(user.Id, a, "delivery", k, CancellationToken.None); }
@@ -43,9 +43,9 @@ public sealed class CustomerOrderTests
         Assert.Equal("Original", Assert.Single(order.Items).Name); Assert.Equal(20m, order.Items[0].UnitPrice);
         Assert.Equal(0, await verify.Inventory.Where(x => x.ProductId == product.Id).Select(x => x.Reserved).SingleAsync());
         Assert.Empty(await verify.CartItems.Where(x => x.CartId == cart.Id).ToListAsync());
-        await using (var db = new StoreDbContext(options)) { db.CartItems.Add(new CartItem { CartId = cart.Id, ProductId = product.Id, Quantity = 1 }); await db.SaveChangesAsync(); }
+        await using (var db = new StoreDbContext(options)) { db.CartItems.Add(new CartItem { CartId = cart.Id, ProductId = product.Id, Quantity = 1, ReviewedUnitPrice = 99m }); await db.SaveChangesAsync(); }
         Assert.Equal(ReserveOrderOutcome.Created, (await Create(Guid.NewGuid().ToString("N"), Address)).Outcome);
-        await using (var db = new StoreDbContext(options)) { db.CartItems.Add(new CartItem { CartId = cart.Id, ProductId = product.Id, Quantity = 1 }); await db.SaveChangesAsync(); }
+        await using (var db = new StoreDbContext(options)) { db.CartItems.Add(new CartItem { CartId = cart.Id, ProductId = product.Id, Quantity = 1, ReviewedUnitPrice = 99m }); await db.SaveChangesAsync(); }
         var differentKeys = await Task.WhenAll(Create(Guid.NewGuid().ToString("N"), Address), Create(Guid.NewGuid().ToString("N"), Address));
         Assert.Single(differentKeys, x => x.Outcome == ReserveOrderOutcome.Created);
         Assert.Single(differentKeys, x => x.Outcome == ReserveOrderOutcome.EmptyCart);
@@ -57,7 +57,7 @@ public sealed class CustomerOrderTests
         var options = Options();
         var user = new StoreUser { Id = Guid.NewGuid(), UserName = $"u-{Guid.NewGuid():N}", FullName = "Cliente", Email = $"{Guid.NewGuid():N}@example.test", PhoneNumber = "11999999999" };
         var product = new Product { Name = "Peça", Slug = $"p-{Guid.NewGuid():N}", Sku = $"s-{Guid.NewGuid():N}", Category = new Category { Name = "Teste", Slug = $"c-{Guid.NewGuid():N}" }, Brand = new Brand { Name = "Teste", Slug = $"b-{Guid.NewGuid():N}" }, Price = 10, Published = true, Inventory = new InventoryItem(), WeightKg = 1, HeightCm = 1, WidthCm = 1, LengthCm = 1 };
-        var cart = new Cart { UserId = user.Id, Items = [new CartItem { Product = product, Quantity = 1 }] };
+        var cart = new Cart { UserId = user.Id, Items = [new CartItem { Product = product, Quantity = 1, ReviewedUnitPrice = product.Price }] };
         await using (var db = new StoreDbContext(options)) { await db.Database.MigrateAsync(); db.Users.Add(user); db.Carts.Add(cart); await db.SaveChangesAsync(); }
         async Task<ReserveOrderResult> Create(string service) { await using var db = new StoreDbContext(options); return await new CustomerOrderService(db, new Shipping()).CreateAsync(user.Id, Address, service, Guid.NewGuid().ToString("N"), CancellationToken.None); }
         Assert.Equal(ReserveOrderOutcome.Conflict, (await Create("delivery")).Outcome);

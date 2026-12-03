@@ -98,6 +98,7 @@ public sealed class CartItem
     public Guid ProductId { get; set; }
     public Product Product { get; set; } = null!;
     public int Quantity { get; set; }
+    public decimal? ReviewedUnitPrice { get; set; }
 }
 public sealed class CartOperation
 {

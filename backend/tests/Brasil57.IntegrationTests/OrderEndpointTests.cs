@@ -53,7 +53,7 @@ public sealed class OrderEndpointTests
             var user = new StoreUser { UserName = email, Email = email, FullName = "Cliente", PhoneNumber = "11999999999" };
             Assert.True((await scope.ServiceProvider.GetRequiredService<UserManager<StoreUser>>().CreateAsync(user, "StrongPassword1!")).Succeeded);
             var product = new Product { Name = "Produto", Sku = $"SKU-{Guid.NewGuid():N}", Slug = $"product-{Guid.NewGuid():N}", Price = 20, PriceSourceReference = "tabela de preço", Published = true, WeightKg = 1, WidthCm = 1, HeightCm = 1, LengthCm = 1, Category = new Category { Name = "Categoria", Slug = $"cat-{Guid.NewGuid():N}" }, Brand = new Brand { Name = "Marca", Slug = $"brand-{Guid.NewGuid():N}" }, Inventory = new InventoryItem() };
-            var cart = new Cart { UserId = user.Id, Items = [new CartItem { Product = product, Quantity = 1 }] };
+            var cart = new Cart { UserId = user.Id, Items = [new CartItem { Product = product, Quantity = 1, ReviewedUnitPrice = product.Price }] };
             db.Carts.Add(cart); await db.SaveChangesAsync(); cartId = cart.Id; itemId = cart.Items[0].Id;
         }
         var client = factory.CreateClient();
