@@ -66,10 +66,17 @@ public static partial class AdminEndpoints
             return Results.Ok(new { total = await query.CountAsync(ct), page = currentPage, pageSize = 50,
                 items = await query.OrderBy(x => x.Email).ThenBy(x => x.Id).Skip((currentPage - 1) * 50).Take(50).Select(x => new { x.Id, x.FullName, x.Email, x.EmailConfirmed, x.LockoutEnd }).ToListAsync(ct) });
         });
-        protectedAdmin.MapGet("/orders", async (StoreDbContext db, int? page, string? status, CancellationToken ct) => {
+        protectedAdmin.MapGet("/orders", async (StoreDbContext db, int? page, string? status, string? q, CancellationToken ct) => {
             var currentPage = Math.Clamp(page ?? 1, 1, 100000);
             if (status is not (null or "" or "paid" or "pending" or "cancelled")) return Results.BadRequest();
+            if (q?.Length > 120) return Results.BadRequest();
             var query = db.Orders.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(q)) {
+                var term = q.Trim();
+                var id = Guid.TryParse(term, out var parsedId) ? parsedId : Guid.Empty;
+                var pattern = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                query = query.Where(x => x.Id == id || x.BuyerAccountId == id || EF.Functions.ILike(x.BuyerEmail, pattern) || (x.BuyerName != null && EF.Functions.ILike(x.BuyerName, pattern)) || (x.BuyerPhone != null && EF.Functions.ILike(x.BuyerPhone, pattern)));
+            }
             if (status == "paid") query = query.Where(x => x.Status == OrderStatus.Paid);
             if (status == "pending") query = query.Where(x => x.Status == OrderStatus.AwaitingPayment);
             if (status == "cancelled") query = query.Where(x => x.Status == OrderStatus.Cancelled);

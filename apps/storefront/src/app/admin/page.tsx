@@ -1,18 +1,17 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { AdminOrders } from "@/components/catalog/AdminOrders";
 import { ProductEditor, type AdminProductRecord } from "@/components/catalog/ProductEditor";
 
 type Option = { id: string; name: string; active?: boolean };
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
-type Order = { id: string; status: string; buyerEmail: string; accountName: string | null; buyerAccountId: string | null; buyerName: string | null; buyerPhone: string | null; shippingCep: string | null; shippingStreet: string | null; shippingNumber: string | null; shippingComplement: string | null; shippingNeighborhood: string | null; shippingCity: string | null; shippingState: string | null; paidAt: string | null; shippingAddress: string | null; itemsTotal: number; shippingTotal: number; createdAt: string; items: { sku: string; name: string; quantity: number; unitPrice: number }[] };
 type Account = { id: string; fullName: string; email: string; emailConfirmed: boolean };
 type PartTypePurchaseRequest = { id: string; name: string; group: string; quantity: number; status: string; createdAt: string; fullName: string; email: string };
 type ProductPurchaseRequest = { id: string; name: string; sku: string; quantity: number; fullName: string; email: string; cep: string; street: string; number: string; complement: string | null; neighborhood: string; city: string; state: string };
 type Dashboard = { products: number; publishedProducts: number };
 type Overview = { accounts: number; orders: number; pendingOrders: number; visitsToday: number; visitsSevenDays: number };
 const emptyPage = <T,>(): Page<T> => ({ items: [], total: 0, page: 1, pageSize: 50 });
-const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function AdminPage() {
   const [authorized, setAuthorized] = useState(false);
@@ -24,7 +23,6 @@ export default function AdminPage() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [products, setProducts] = useState<Page<AdminProductRecord>>(emptyPage());
-  const [orders, setOrders] = useState<Page<Order>>(emptyPage());
   const [purchaseRequests, setPurchaseRequests] = useState<Page<PartTypePurchaseRequest>>(emptyPage());
   const [productRequests, setProductRequests] = useState<Page<ProductPurchaseRequest>>(emptyPage());
   const [productRequestPage, setProductRequestPage] = useState(1);
@@ -34,8 +32,6 @@ export default function AdminPage() {
   const [search, setSearch] = useState("");
   const [productPage, setProductPage] = useState(1);
   const [productStatus, setProductStatus] = useState("");
-  const [orderPage, setOrderPage] = useState(1);
-  const [orderStatus, setOrderStatus] = useState("");
   const [accountPage, setAccountPage] = useState(1);
   const [purchaseRequestPage, setPurchaseRequestPage] = useState(1);
 
@@ -43,23 +39,22 @@ export default function AdminPage() {
     try {
       const response = await fetch("/api/v1/admin/dashboard", { cache: "no-store" });
       if (!response.ok) { setAuthorized(false); return; }
-      const [stats, operational, productResults, orderResults, requestResults, productRequestResults, accountResults, categoryResults, brandResults] = await Promise.all([
+      const [stats, operational, productResults, requestResults, productRequestResults, accountResults, categoryResults, brandResults] = await Promise.all([
         response.json() as Promise<Dashboard>,
         fetch("/api/v1/admin/overview", { cache: "no-store" }).then(r => r.json() as Promise<Overview>),
         fetch(`/api/v1/admin/products?page=${productPage}&status=${productStatus}&q=${encodeURIComponent(search)}`, { cache: "no-store" }).then(r => r.json() as Promise<Page<AdminProductRecord>>),
-        fetch(`/api/v1/admin/orders?status=${orderStatus}&page=${orderPage}`, { cache: "no-store" }).then(r => r.json() as Promise<Page<Order>>),
         fetch(`/api/v1/admin/part-type-purchase-requests?page=${purchaseRequestPage}`, { cache: "no-store" }).then(r => r.json() as Promise<Page<PartTypePurchaseRequest>>),
         fetch(`/api/v1/admin/product-purchase-requests?page=${productRequestPage}`, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(); return r.json() as Promise<Page<ProductPurchaseRequest>>; }),
         fetch(`/api/v1/admin/accounts?page=${accountPage}`, { cache: "no-store" }).then(r => r.json() as Promise<Page<Account>>),
         fetch("/api/v1/admin/categories", { cache: "no-store" }).then(r => r.json() as Promise<Option[]>),
         fetch("/api/v1/brands", { cache: "no-store" }).then(r => r.json() as Promise<Option[]>),
       ]);
-      setDashboard(stats); setOverview(operational); setProducts(productResults); setOrders(orderResults); setPurchaseRequests(requestResults);
+      setDashboard(stats); setOverview(operational); setProducts(productResults); setPurchaseRequests(requestResults);
       setProductRequests(productRequestResults);
       setAccounts(accountResults); setCategories(categoryResults); setBrands(brandResults); setAuthorized(true);
     } catch { setMessage("Não foi possível carregar o painel."); }
     finally { setLoading(false); }
-  }, [search, productStatus, productPage, orderStatus, orderPage, accountPage, purchaseRequestPage, productRequestPage]);
+  }, [search, productStatus, productPage, accountPage, purchaseRequestPage, productRequestPage]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     const onAuthUpdated = () => { void refresh(); };
@@ -135,7 +130,7 @@ export default function AdminPage() {
       </div><button className="button">Salvar rascunho</button></form>
       <section><h2>Produtos cadastrados</h2><form onSubmit={e => { e.preventDefault(); setProductPage(1); setSearch(String(new FormData(e.currentTarget).get("q") ?? "")); }}><label>Buscar por nome ou SKU<input name="q" defaultValue={search} maxLength={120} /></label><label>Situação<select value={productStatus} onChange={e => { setProductPage(1); setProductStatus(e.target.value); }}><option value="">Todas</option><option value="draft">Rascunho</option><option value="published">Publicado</option><option value="inactive">Inativo</option></select></label><button type="submit">Buscar</button></form><p>{products.total} produtos</p><ul>{products.items.map(x => <li key={x.id}>{x.name} · {x.sku} · {x.published ? "Publicado" : x.inactive ? "Inativo" : "Rascunho"} <button type="button" onClick={() => void toggle(x)}>{x.published ? "Desativar" : "Publicar"}</button><ProductEditor product={x} brands={brands} categories={categories} onSaved={refresh} /></li>)}</ul><Pager page={products.page} total={products.total} size={products.pageSize} setPage={setProductPage} /></section>
       <section><h2>Solicitações de produtos</h2><p>Confirme preço e disponibilidade com o fornecedor.</p>{productRequests.items.length === 0 ? <p>Nenhuma solicitação recebida.</p> : <ul>{productRequests.items.map(x => <li key={x.id}><strong>{x.name}</strong> ({x.sku}) · quantidade {x.quantity}<p>{x.fullName} · {x.email}</p><p>{x.street}, {x.number}{x.complement ? `, ${x.complement}` : ""} · {x.neighborhood} · {x.city}/{x.state} · CEP {x.cep}</p></li>)}</ul>}<Pager page={productRequests.page} total={productRequests.total} size={productRequests.pageSize} setPage={setProductRequestPage} /></section>
-      <section><h2>Pedidos</h2><label>Situação do pedido<select value={orderStatus} onChange={e => { setOrderPage(1); setOrderStatus(e.target.value); }}><option value="">Todos</option><option value="pending">Aguardando pagamento</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label>{orders.items.length === 0 ? <p>Nenhum pedido registrado.</p> : <ul>{orders.items.map(x => <li key={x.id}><strong>{x.id}</strong> · {x.status === "paid" ? "Pago" : x.status === "cancelled" ? "Cancelado" : "Aguardando pagamento"} · {x.buyerEmail} · {new Date(x.createdAt).toLocaleDateString("pt-BR")} · {money.format(x.itemsTotal + x.shippingTotal)}<p>Comprador: {x.buyerName || "Não registrado no pedido"} · Telefone: {x.buyerPhone || "Não registrado"}</p><p>Conta: {x.buyerAccountId || "Não registrada no pedido"}{!x.buyerName && x.accountName ? ` · nome atual: ${x.accountName}` : ""}</p><p>Endereço do pedido: {x.shippingStreet ? `${x.shippingStreet}, ${x.shippingNumber}${x.shippingComplement ? `, ${x.shippingComplement}` : ""} · ${x.shippingNeighborhood} · ${x.shippingCity}/${x.shippingState} · CEP ${x.shippingCep}` : x.shippingAddress || "Não informado"}</p>{x.paidAt && <p>Pagamento confirmado: {new Date(x.paidAt).toLocaleString("pt-BR")}</p>}<ul>{x.items.map(i => <li key={i.sku}>{i.quantity} × {i.name} ({i.sku}) · {money.format(i.unitPrice)}</li>)}</ul></li>)}</ul>}<Pager page={orders.page} total={orders.total} size={orders.pageSize} setPage={setOrderPage} /></section>
+      <AdminOrders />
       <section><h2>Contas de usuários</h2>{accounts.items.length === 0 ? <p>Nenhuma conta nesta página.</p> : <ul>{accounts.items.map(x => <li key={x.id}>{x.fullName || "Sem nome"} · {x.email} · {x.emailConfirmed ? "E-mail confirmado" : "E-mail não confirmado"}</li>)}</ul>}<Pager page={accounts.page} total={accounts.total} size={accounts.pageSize} setPage={setAccountPage} /></section>
     </>}
   </main>;

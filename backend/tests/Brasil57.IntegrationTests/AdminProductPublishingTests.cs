@@ -78,6 +78,36 @@ public sealed class AdminProductPublishingTests
             using var json = System.Text.Json.JsonDocument.Parse(await overview.Content.ReadAsStringAsync());
             Assert.True(json.RootElement.GetProperty("visitsToday").GetInt64() >= 1);
         }
+        var orderSearch = $"pedido-{Guid.NewGuid():N}@example.test";
+        Guid historicalOrderId;
+        await using (var orderScope = factory.Services.CreateAsyncScope())
+        {
+            var db = orderScope.ServiceProvider.GetRequiredService<StoreDbContext>();
+            var seeded = Enumerable.Range(0, 27).Select(i => new Order {
+                CartId = Guid.NewGuid(), IdempotencyKey = Guid.NewGuid().ToString("N"), RequestHash = new string('A', 64),
+                BuyerEmail = orderSearch, BuyerName = "Nome hist?rico", BuyerPhone = "65999999999", ShippingAddress = "Endere?o hist?rico",
+                Status = i == 0 ? OrderStatus.Cancelled : OrderStatus.AwaitingPayment, ItemsTotal = 20m,
+                CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-i)
+            }).ToArray();
+            historicalOrderId = seeded[0].Id;
+            db.Orders.AddRange(seeded);
+            await db.SaveChangesAsync();
+        }
+        using (var ordersPage = await client.GetAsync($"/api/v1/admin/orders?q={orderSearch}&status=pending&page=2"))
+        {
+            Assert.Equal(HttpStatusCode.OK, ordersPage.StatusCode);
+            using var json = System.Text.Json.JsonDocument.Parse(await ordersPage.Content.ReadAsStringAsync());
+            Assert.Equal(26, json.RootElement.GetProperty("total").GetInt32());
+            Assert.Single(json.RootElement.GetProperty("items").EnumerateArray());
+        }
+        using (var historical = await client.GetAsync($"/api/v1/admin/orders?q={historicalOrderId}&status=cancelled"))
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(await historical.Content.ReadAsStringAsync());
+            var item = Assert.Single(json.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal("Nome hist?rico", item.GetProperty("buyerName").GetString());
+            Assert.Equal("Endere?o hist?rico", item.GetProperty("shippingAddress").GetString());
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/admin/orders?status=shipped")).StatusCode);
         var pageSuffix = Guid.NewGuid().ToString("N");
         await using (var seedScope = factory.Services.CreateAsyncScope())
         {
@@ -97,6 +127,7 @@ public sealed class AdminProductPublishingTests
             Assert.Equal(HttpStatusCode.Unauthorized, (await customer.GetAsync("/api/v1/admin/accounts")).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await Send(customer, HttpMethod.Post, "/api/v1/account/login", new { email = adminEmail, password = "StrongPassword1!" })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await customer.GetAsync("/api/v1/admin/accounts")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await customer.GetAsync("/api/v1/admin/orders")).StatusCode);
         }
         var draftSku = $"DRAFT-{Guid.NewGuid():N}";
         var draftInput = new { name = "Produto de teste", slug = draftSku.ToLowerInvariant(), sku = draftSku, categoryId, brandId = realBrandId, price = 10m, stock = 0, published = false, priceSourceReference = "Tabela verificada 123", weightKg = 1m, heightCm = 1m, widthCm = 1m, lengthCm = 1m };
