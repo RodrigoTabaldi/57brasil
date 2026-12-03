@@ -279,6 +279,18 @@ static bool SameOrigin(HttpContext context)
         string.Equals(uri.Scheme, context.Request.Scheme, StringComparison.OrdinalIgnoreCase) && uri.Port == (context.Request.Host.Port ?? (uri.Scheme == "https" ? 443 : 80));
 }
 static Guid? CustomerId(HttpContext context) => Guid.TryParse(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
+api.MapGet("/orders/preparation", (IWebHostEnvironment environment) =>
+    Results.Ok(new { enabled = environment.IsEnvironment("Testing") })).RequireAuthorization();
+api.MapGet("/orders", async (HttpContext context, StoreDbContext db, int? page, CancellationToken ct) => {
+    var userId = CustomerId(context);
+    if (userId is null) return Results.Unauthorized();
+    if (page is < 1 or > 100000) return Results.BadRequest();
+    context.Response.Headers.CacheControl = "no-store";
+    var orders = await db.Orders.AsNoTracking().Where(x => x.BuyerAccountId == userId)
+        .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Skip(((page ?? 1) - 1) * 25).Take(25)
+        .Select(x => new { x.Id, x.Status, x.CreatedAt, x.ItemsTotal }).ToListAsync(ct);
+    return Results.Ok(orders);
+}).RequireAuthorization();
 api.MapGet("/orders/{id:guid}", async (Guid id, HttpContext context, StoreDbContext db, CancellationToken ct) => {
     var userId = CustomerId(context);
     if (userId is null) return Results.Unauthorized();
@@ -290,14 +302,16 @@ api.MapGet("/orders/{id:guid}", async (Guid id, HttpContext context, StoreDbCont
     context.Response.Headers.CacheControl = "no-store";
     return order is null ? Results.NotFound() : Results.Ok(order);
 }).RequireAuthorization();
-api.MapPost("/orders", async (HttpContext context, CreateCustomerOrder input, StoreDbContext db, IServiceProvider services, CancellationToken ct) => {
+api.MapPost("/orders", async (HttpContext context, CreateCustomerOrder input, StoreDbContext db, IServiceProvider services, IWebHostEnvironment environment, CancellationToken ct) => {
+    if (!environment.IsEnvironment("Testing")) return Results.NotFound();
     if (!SameOrigin(context)) return Results.StatusCode(403);
     var userId = CustomerId(context);
     if (userId is null) return Results.Unauthorized();
+    if (input.AccountId is not null && input.AccountId != userId) return Results.StatusCode(403);
     var provider = services.GetService<IShippingProvider>();
     if (provider is null) return Results.Problem("Frete não configurado.", statusCode: 503);
     try {
-        var result = await new CustomerOrderService(db, provider).CreateAsync(userId.Value, input.Address, input.ShippingServiceId, context.Request.Headers["Idempotency-Key"].ToString(), ct);
+        var result = await new CustomerOrderService(db, provider).CreateAsync(userId.Value, input.Address, input.ShippingServiceId, context.Request.Headers["Idempotency-Key"].ToString(), ct, input.ReviewedItems, input.ReviewedShippingPrice);
         return result.Outcome switch {
             ReserveOrderOutcome.Created => Results.Created($"/api/v1/orders/{result.OrderId}", new { id = result.OrderId }),
             ReserveOrderOutcome.Replayed => Results.Ok(new { id = result.OrderId }),
@@ -425,6 +439,6 @@ app.Run();
 public sealed record AddCartItem(Guid ProductId, int Quantity);
 public sealed record UpdateCartItem(int Quantity, decimal? ReviewedUnitPrice);
 public sealed record ShippingQuoteRequest(string Cep);
-public sealed record CreateCustomerOrder(OrderDeliveryAddress Address, string ShippingServiceId);
+public sealed record CreateCustomerOrder(OrderDeliveryAddress Address, string ShippingServiceId, IReadOnlyList<OrderReviewItem>? ReviewedItems, decimal? ReviewedShippingPrice, Guid? AccountId);
 public sealed record ProductShippingQuoteRequest(string Cep, int Quantity);
 public partial class Program;

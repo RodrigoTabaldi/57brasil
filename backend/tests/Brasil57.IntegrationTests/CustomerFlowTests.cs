@@ -20,9 +20,13 @@ public sealed class CustomerFlowTests
         var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
             ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Default", connection);
             builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-customer-{Guid.NewGuid():N}"));
-            builder.ConfigureServices(services => services.AddSingleton<IShippingProvider, TestShipping>());
+            builder.ConfigureServices(services => {
+                services.AddSingleton<IShippingProvider, TestShipping>();
+                services.ConfigureApplicationCookie(options => options.Cookie.SecurePolicy = Microsoft.AspNetCore.Http.CookieSecurePolicy.SameAsRequest);
+            });
         });
         Guid productId;
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -89,7 +93,7 @@ public sealed class CustomerFlowTests
         Assert.Equal(email, (await customer.GetFromJsonAsync<ProfileResponse>("/api/v1/account/me"))!.Email);
         Assert.Equal(otherEmail, (await other.GetFromJsonAsync<ProfileResponse>("/api/v1/account/me"))!.Email);
         Assert.Empty((await other.GetFromJsonAsync<CartResponse>("/api/v1/cart"))!.Items);
-        var orderInput = new { address = new { cep = "01001000", street = "Rua histórica", number = "1", complement = (string?)null, neighborhood = "Centro", city = "São Paulo", state = "SP" }, shippingServiceId = "delivery", shippingTotal = 0, itemsTotal = 0 };
+        var orderInput = new { address = new { cep = "01001000", street = "Rua histórica", number = "1", complement = (string?)null, neighborhood = "Centro", city = "São Paulo", state = "SP" }, shippingServiceId = "delivery", reviewedShippingPrice = 5m, reviewedItems = new[] { new { productId, quantity = 1, unitPrice = 30m } }, shippingTotal = 0, itemsTotal = 0 };
         var orderKey = Guid.NewGuid().ToString("N");
         async Task<HttpResponseMessage> CreateOrder(HttpClient client, object input, string key) {
             using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/orders") { Content = JsonContent.Create(input) };
@@ -109,8 +113,15 @@ public sealed class CustomerFlowTests
         Assert.Equal("Peça de teste", orderJson.RootElement.GetProperty("items")[0].GetProperty("name").GetString());
         Assert.Equal(35m, orderJson.RootElement.GetProperty("total").GetDecimal());
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/v1/orders/{orderId}")).StatusCode);
+        using (var ownOrders = System.Text.Json.JsonDocument.Parse(await customer.GetStringAsync("/api/v1/orders")))
+            Assert.Contains(ownOrders.RootElement.EnumerateArray(), x => x.GetProperty("id").GetGuid() == orderId);
+        using (var otherOrders = System.Text.Json.JsonDocument.Parse(await other.GetStringAsync("/api/v1/orders")))
+            Assert.DoesNotContain(otherOrders.RootElement.EnumerateArray(), x => x.GetProperty("id").GetGuid() == orderId);
         using (var anonymous = factory.CreateClient())
+        {
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"/api/v1/orders/{orderId}")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/v1/orders")).StatusCode);
+        }
         using var delete = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/cart/items/{item.Id}"); delete.Headers.Add("Origin", "http://localhost");
         Assert.Equal(HttpStatusCode.NotFound, (await other.SendAsync(delete)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await Add(customer, productId, Guid.NewGuid().ToString(), 3)).StatusCode);
