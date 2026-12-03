@@ -13,6 +13,32 @@ namespace Brasil57.IntegrationTests;
 public sealed class CatalogFiltersTests
 {
     [Fact]
+    public async Task Published_products_are_filtered_and_paginated_without_drafts_or_inactive_products()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
+            ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
+        var options = new DbContextOptionsBuilder<StoreDbContext>().UseNpgsql(connection).Options;
+        var suffix = Guid.NewGuid().ToString("N");
+        var category = new Category { Name = "Categoria teste", Slug = $"category-{suffix}" };
+        var brand = new Brand { Name = "Marca teste", Slug = $"brand-{suffix}" };
+        var products = Enumerable.Range(0, 27).Select(i => new Product { Name = $"Produto {suffix} {i:00}", Slug = $"product-{suffix}-{i}", Sku = $"SKU-{suffix}-{i}", Category = category, Brand = brand, Price = 10, PriceSourceReference = "Tabela verificada", Published = i != 24, Inactive = i == 25, Inventory = new InventoryItem() }).ToArray();
+        await using (var db = new StoreDbContext(options)) { await db.Database.MigrateAsync(); db.Products.AddRange(products); await db.SaveChangesAsync(); }
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.UseSetting("ConnectionStrings:Default", connection);
+            builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-pages-{suffix}"));
+        });
+        using var client = factory.CreateClient();
+        var filter = $"q={suffix}&category={category.Slug}&brand={brand.Slug}";
+        var first = await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?{filter}&page=1");
+        var second = await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?{filter}&page=2");
+        Assert.Equal(25, first!.Total);
+        Assert.Equal(24, first.Items.Count);
+        Assert.Equal(products[26].Id, Assert.Single(second!.Items).Id);
+        var facets = await client.GetFromJsonAsync<Facets>($"/api/v1/products/facets?{filter}");
+        Assert.Equal(25, Assert.Single(facets!.Brands).Count);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/products/{products[25].Slug}")).StatusCode);
+    }
+    [Fact]
     public async Task Seed_classifies_products_and_catalog_filters_parent_and_subcategory()
     {
         var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
@@ -58,6 +84,9 @@ public sealed class CatalogFiltersTests
         using var client = factory.CreateClient();
         var result = await client.GetFromJsonAsync<ProductPage>($"/api/v1/catalog-items?group={category.Slug}&vehicleType=moto");
         Assert.Equal(verified.Id, Assert.Single(result!.Items).Id);
+        var byBrand = await client.GetFromJsonAsync<ProductPage>($"/api/v1/catalog-items?group={category.Slug}&brand={brand.Slug}&q={suffix}");
+        Assert.Contains(byBrand!.Items, item => item.Id == verified.Id);
+        Assert.Equal(0, (await client.GetFromJsonAsync<ProductPage>($"/api/v1/catalog-items?group={category.Slug}&brand=outra-marca"))!.Total);
         Assert.Equal(0, (await client.GetFromJsonAsync<ProductPage>($"/api/v1/catalog-items?group={category.Slug}&vehicleType=caminhao"))!.Total);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/catalog-items?vehicleType=onibus")).StatusCode);
     }

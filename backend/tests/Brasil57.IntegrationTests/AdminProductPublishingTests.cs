@@ -150,6 +150,12 @@ public sealed class AdminProductPublishingTests
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<StoreDbContext>();
         var product = await verifyDb.Products.AsNoTracking().SingleAsync(x => x.Sku == sku);
         var path = $"/api/v1/admin/products/{product.Id}";
+        using (var listing = await client.GetAsync($"/api/v1/products?q={sku}"))
+        {
+            Assert.True(listing.Headers.CacheControl?.NoStore);
+            using var json = System.Text.Json.JsonDocument.Parse(await listing.Content.ReadAsStringAsync());
+            Assert.Equal(1, json.RootElement.GetProperty("total").GetInt32());
+        }
         Assert.Equal(HttpStatusCode.Created, (await Send(client, HttpMethod.Post, $"{path}/images", new { url = "https://example.test/foto.jpg", altText = "Foto da peça", sortOrder = 0 })).StatusCode);
         using (var catalog = await client.GetAsync($"/api/v1/products/{product.Slug}"))
         {
@@ -191,6 +197,16 @@ public sealed class AdminProductPublishingTests
             Assert.Equal(1, json.RootElement.GetProperty("total").GetInt32());
         }
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/products/{product.Slug}")).StatusCode);
+        using (var listing = await client.GetAsync($"/api/v1/products?q={sku}"))
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(await listing.Content.ReadAsStringAsync());
+            Assert.Equal(0, json.RootElement.GetProperty("total").GetInt32());
+        }
+        using (var facets = await client.GetAsync($"/api/v1/products/facets?q={sku}"))
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(await facets.Content.ReadAsStringAsync());
+            Assert.Empty(json.RootElement.GetProperty("brands").EnumerateArray());
+        }
         using (var orders = await client.GetAsync("/api/v1/admin/orders?status=paid"))
         {
             Assert.Equal(HttpStatusCode.OK, orders.StatusCode);

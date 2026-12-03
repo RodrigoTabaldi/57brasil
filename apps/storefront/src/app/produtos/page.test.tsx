@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ProductsPage from "./page";
 
-const catalogMocks = vi.hoisted(() => ({ getPartTypes: vi.fn(), getPartTypeGroups: vi.fn(), getCatalogCategories: vi.fn(), getProducts: vi.fn() }));
+const catalogMocks = vi.hoisted(() => ({ getPartTypes: vi.fn(), getPartTypeGroups: vi.fn(), getCatalogCategories: vi.fn(), getProducts: vi.fn(), getProductFacets: vi.fn() }));
 vi.mock("@/lib/catalog", () => catalogMocks);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/components/catalog/PartTypeCard", () => ({ PartTypeCard: ({ item }: { item: { name: string } }) => <div>{item.name}</div> }));
@@ -14,6 +14,7 @@ beforeEach(() => {
   catalogMocks.getPartTypeGroups.mockResolvedValue([]);
   catalogMocks.getCatalogCategories.mockResolvedValue([]);
   catalogMocks.getProducts.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 24 });
+  catalogMocks.getProductFacets.mockResolvedValue({ categories: [], brands: [] });
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
@@ -58,7 +59,20 @@ it("keeps filters in pagination links", async () => {
   const query = catalogMocks.getPartTypes.mock.calls[0][0] as URLSearchParams;
   expect(query.get("page")).toBe("2");
   expect(query.get("group")).toBe("motor");
-  expect(screen.getByRole("link", { name: "Próxima" }).getAttribute("href")).toBe("/produtos?q=filtro&grupo=motor&page=3#pecas-catalogadas");
+  expect(screen.getByRole("link", { name: "Próxima" }).getAttribute("href")).toBe("/produtos?q=filtro&categoria=motor&page=3#pecas-catalogadas");
+});
+
+it("exposes published product facets and preserves filters in product pagination", async () => {
+  catalogMocks.getProductFacets.mockResolvedValue({ categories: [{ slug: "freios", name: "Freios", count: 30 }], brands: [{ slug: "marca-real", name: "Marca real", count: 30 }] });
+  catalogMocks.getProducts.mockResolvedValue({ items: [{ id: "p1", name: "Pastilha" }], total: 30, page: 1, pageSize: 24 });
+  render(await ProductsPage({ searchParams: Promise.resolve({ q: "pastilha", categoria: "freios", marca: "marca-real" }) }));
+  expect(screen.getByRole("option", { name: "Freios (30)" })).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "Marca de produto" })).toHaveProperty("value", "marca-real");
+  const query = catalogMocks.getProducts.mock.calls[0][0] as URLSearchParams;
+  expect(query.get("category")).toBe("freios");
+  expect(query.get("brand")).toBe("marca-real");
+  expect((catalogMocks.getPartTypes.mock.calls[0][0] as URLSearchParams).get("brand")).toBe("marca-real");
+  expect(screen.getByRole("link", { name: "Próximos produtos" }).getAttribute("href")).toBe("/produtos?q=pastilha&categoria=freios&marca=marca-real&produtosPagina=2#available-products-title");
 });
 
 it("makes all 100 catalog items reachable through pagination", async () => {
