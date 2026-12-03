@@ -15,6 +15,35 @@ namespace Brasil57.IntegrationTests;
 public sealed class CustomerFlowTests
 {
     [Fact]
+    public async Task Password_recovery_does_not_disclose_account_when_smtp_fails()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
+            ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("ConnectionStrings:Default", connection);
+            builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-reset-{Guid.NewGuid():N}"));
+            builder.UseSetting("Smtp:Host", "127.0.0.1");
+            builder.UseSetting("Smtp:Port", "1");
+            builder.UseSetting("Smtp:From", "noreply@example.test");
+            builder.UseSetting("Storefront:Url", "http://localhost");
+        });
+        var email = $"reset-{Guid.NewGuid():N}@example.test";
+        await using (var scope = factory.Services.CreateAsyncScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+            await db.Database.MigrateAsync();
+            var user = new StoreUser { UserName = email, Email = email, FullName = "Teste" };
+            Assert.True((await scope.ServiceProvider.GetRequiredService<UserManager<StoreUser>>().CreateAsync(user, "StrongPassword1!")).Succeeded);
+        }
+        using var client = factory.CreateClient();
+        using var existing = await Post(client, "/api/v1/account/forgot-password", new { email });
+        using var missing = await Post(client, "/api/v1/account/forgot-password", new { email = $"missing-{Guid.NewGuid():N}@example.test" });
+        Assert.Equal(HttpStatusCode.Accepted, existing.StatusCode);
+        Assert.Equal(existing.StatusCode, missing.StatusCode);
+        Assert.Equal(await existing.Content.ReadAsStringAsync(), await missing.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Visitor_registers_replays_cart_action_and_recovers_account_without_cross_user_access()
     {
         var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")

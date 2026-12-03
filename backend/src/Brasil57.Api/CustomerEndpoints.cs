@@ -66,7 +66,8 @@ public static class CustomerEndpoints
                 using var message = new MailMessage(config["Smtp:From"]!, user.Email!, "Redefinir senha - 57 Brasil", $"Para redefinir sua senha, acesse: {link}");
                 var development = c.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment();
                 using var smtp = new SmtpClient(config["Smtp:Host"], int.TryParse(config["Smtp:Port"], out var port) ? port : 587) { EnableSsl = !development || config.GetValue("Smtp:EnableSsl", true), Credentials = new NetworkCredential(config["Smtp:User"], config["Smtp:Password"]) };
-                try { await smtp.SendMailAsync(message); } catch (SmtpException) { return Results.Problem("Recuperação de senha indisponível.", statusCode: 503); }
+                try { await smtp.SendMailAsync(message); }
+                catch (SmtpException) { c.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("PasswordRecovery").LogWarning("Falha ao enviar mensagem de recuperação de senha."); }
             }
             return Results.Accepted();
         }).RequireRateLimiting("account");
