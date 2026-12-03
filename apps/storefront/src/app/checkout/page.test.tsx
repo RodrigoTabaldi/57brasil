@@ -6,7 +6,7 @@ import CheckoutPage from "./page";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("accepts an address for the selected cart product and stops at unavailable payment", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ items: [{ productId: "product-1", name: "Peça", quantity: 1, available: 2 }] }) })));
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ items: [{ productId: "product-1", name: "Peça", quantity: 1, available: 0 }] }) })));
   render(<CheckoutPage />);
   expect(await screen.findByText("1 × Peça")).toBeTruthy();
   for (const [label, value] of [["CEP", "01001-000"], ["Rua ou avenida", "Rua A"], ["Número", "12"], ["Bairro", "Centro"], ["Cidade", "São Paulo"], ["UF", "SP"]]) {

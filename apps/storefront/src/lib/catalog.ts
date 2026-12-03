@@ -2,11 +2,11 @@ export type ProductSummary = { id: string; name: string; slug: string; sku: stri
 export type ProductDetail = ProductSummary & { manufacturerCode: string | null; shortDescription: string | null; description: string | null; brandSlug: string; categorySlug: string; weightKg: number | null; heightCm: number | null; widthCm: number | null; lengthCm: number | null; images: { id: string; url: string; altText: string }[] };
 export type ProductPage = { items: ProductSummary[]; total: number; page: number; pageSize: number };
 export type ProductFacets = { categories: { slug: string; name: string; count: number }[]; brands: { slug: string; name: string; count: number }[] };
-export type PartType = { id: string; name: string; slug: string; group: string; groupSlug: string; imageUrl: string; sku?: string; manufacturerCode?: string; brand?: string; description?: string; shortDescription?: string };
+export type PartType = { id: string; name: string; slug: string; group: string; groupSlug: string; imageUrl: string | null; sku?: string; manufacturerCode?: string; brand?: string; description?: string; shortDescription?: string };
 export type PartTypePage = { items: PartType[]; total: number; page: number; pageSize: number; vehicleTypeApplied?: string | null };
 export type PartTypeGroup = { name: string; slug: string; count: number };
 export type CatalogCategory = PartTypeGroup & { groupSlug: string };
-export function catalogItemImage(item: PartType): string {
+export function catalogItemImage(item: PartType): string | null {
   return item.groupSlug === "oleos-e-lubrificantes" && item.imageUrl === "/catalog-oil.svg"
     ? "/demo-parts/motor-oil-white.png"
     : item.imageUrl;
