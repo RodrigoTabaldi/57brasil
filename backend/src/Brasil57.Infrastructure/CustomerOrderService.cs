@@ -37,7 +37,7 @@ public sealed class CustomerOrderService(StoreDbContext db, IShippingProvider sh
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"Products\" WHERE \"Id\" = {id} FOR SHARE", ct);
         var ids = cart.Items.Select(x => x.ProductId).ToArray();
         var products = await db.Products.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-        if (products.Count != ids.Length || cart.Items.Any(i => !products.TryGetValue(i.ProductId, out var p) || !p.Published || p.Inactive || p.Price <= 0 || !ProductPublicationPolicy.ValidReference(p.PriceSourceReference) || i.Quantity is < 1 or > 99 || p.WidthCm is null or <= 0 || p.HeightCm is null or <= 0 || p.LengthCm is null or <= 0 || p.WeightKg is null or <= 0))
+        if (products.Count != ids.Length || cart.Items.Any(i => !products.TryGetValue(i.ProductId, out var p) || !p.Published || p.Inactive || i.ReviewedUnitPrice != p.Price || p.Price <= 0 || !ProductPublicationPolicy.ValidReference(p.PriceSourceReference) || i.Quantity is < 1 or > 99 || p.WidthCm is null or <= 0 || p.HeightCm is null or <= 0 || p.LengthCm is null or <= 0 || p.WeightKg is null or <= 0))
             return new(ReserveOrderOutcome.Conflict, null);
         var shippingProducts = cart.Items.Select(i => { var p = products[i.ProductId]; return new ShippingProduct(p.Sku, p.WidthCm!.Value, p.HeightCm!.Value, p.LengthCm!.Value, p.WeightKg!.Value, p.Price, i.Quantity); }).ToArray();
         var options = await shipping.QuoteAsync(address.Cep, shippingProducts, ct);

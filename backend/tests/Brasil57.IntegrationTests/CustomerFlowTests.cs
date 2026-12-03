@@ -48,6 +48,35 @@ public sealed class CustomerFlowTests
         var cart = await customer.GetFromJsonAsync<CartResponse>("/api/v1/cart");
         var item = Assert.Single(cart!.Items); Assert.Equal(1, item.Quantity); Assert.Equal(25m, cart.Subtotal);
         Assert.Equal(HttpStatusCode.Conflict, (await Add(customer, productId, key, 2)).StatusCode);
+        await using (var scope = factory.Services.CreateAsyncScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+            var product = await db.Products.FindAsync(productId); product!.Price = 30m; await db.SaveChangesAsync();
+        }
+        using (var changed = System.Text.Json.JsonDocument.Parse(await customer.GetStringAsync("/api/v1/cart"))) {
+            Assert.Equal(30m, changed.RootElement.GetProperty("subtotal").GetDecimal());
+            Assert.True(changed.RootElement.GetProperty("items")[0].GetProperty("needsReview").GetBoolean());
+        }
+        using (var stale = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/cart/items/{item.Id}") { Content = JsonContent.Create(new { quantity = 1, reviewedUnitPrice = 25m }) }) {
+            stale.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.Conflict, (await customer.SendAsync(stale)).StatusCode);
+        }
+        using (var review = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/cart/items/{item.Id}") { Content = JsonContent.Create(new { quantity = 1, reviewedUnitPrice = 30m }) }) {
+            review.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.NoContent, (await customer.SendAsync(review)).StatusCode);
+        }
+        using (var reviewed = System.Text.Json.JsonDocument.Parse(await customer.GetStringAsync("/api/v1/cart")))
+            Assert.False(reviewed.RootElement.GetProperty("items")[0].GetProperty("needsReview").GetBoolean());
+        await using (var scope = factory.Services.CreateAsyncScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+            var product = await db.Products.FindAsync(productId); product!.Inactive = true; await db.SaveChangesAsync();
+        }
+        using (var inactive = System.Text.Json.JsonDocument.Parse(await customer.GetStringAsync("/api/v1/cart"))) {
+            Assert.True(inactive.RootElement.GetProperty("items")[0].GetProperty("productUnavailable").GetBoolean());
+            Assert.Equal(System.Text.Json.JsonValueKind.Null, inactive.RootElement.GetProperty("items")[0].GetProperty("price").ValueKind);
+        }
+        await using (var scope = factory.Services.CreateAsyncScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+            var product = await db.Products.FindAsync(productId); product!.Inactive = false; await db.SaveChangesAsync();
+        }
+
         Assert.Equal(HttpStatusCode.NoContent, (await Post(customer, "/api/v1/account/logout", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await customer.GetAsync("/api/v1/cart")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Post(customer, "/api/v1/account/login", new { email, password = "WrongPassword1!" })).StatusCode);
@@ -78,12 +107,23 @@ public sealed class CustomerFlowTests
         using var orderJson = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("Rua histórica", orderJson.RootElement.GetProperty("shippingStreet").GetString());
         Assert.Equal("Peça de teste", orderJson.RootElement.GetProperty("items")[0].GetProperty("name").GetString());
-        Assert.Equal(30m, orderJson.RootElement.GetProperty("total").GetDecimal());
+        Assert.Equal(35m, orderJson.RootElement.GetProperty("total").GetDecimal());
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/v1/orders/{orderId}")).StatusCode);
         using (var anonymous = factory.CreateClient())
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"/api/v1/orders/{orderId}")).StatusCode);
         using var delete = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/cart/items/{item.Id}"); delete.Headers.Add("Origin", "http://localhost");
         Assert.Equal(HttpStatusCode.NotFound, (await other.SendAsync(delete)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Add(customer, productId, Guid.NewGuid().ToString(), 3)).StatusCode);
+        await using (var scope = factory.Services.CreateAsyncScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+            var user = await scope.ServiceProvider.GetRequiredService<UserManager<StoreUser>>().FindByEmailAsync(email);
+            var expired = await db.Carts.SingleAsync(c => c.UserId == user!.Id);
+            expired.ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1); await db.SaveChangesAsync();
+        }
+        Assert.Empty((await customer.GetFromJsonAsync<CartResponse>("/api/v1/cart"))!.Items);
+        Assert.Equal(HttpStatusCode.NoContent, (await Add(customer, productId, Guid.NewGuid().ToString())).StatusCode);
+        var renewed = await customer.GetFromJsonAsync<CartResponse>("/api/v1/cart");
+        Assert.Equal(1, Assert.Single(renewed!.Items).Quantity);
         string token;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -93,6 +133,41 @@ public sealed class CustomerFlowTests
         Assert.Equal(HttpStatusCode.NoContent, (await Post(customer, "/api/v1/account/reset-password", new { email, token, password = "NewStrongPassword1!" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(customer, "/api/v1/account/reset-password", new { email, token, password = "AnotherPassword1!" })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await customer.GetAsync("/api/v1/account/me")).StatusCode);
+    }
+    [Fact]
+    public async Task Cart_routes_sum_multiple_products_and_persist_quantity_and_removal()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE") ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE.");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Default", connection));
+        Guid firstId, secondId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+            await db.Database.MigrateAsync();
+            var suffix = Guid.NewGuid().ToString("N");
+            var category = new Category { Name = "Teste", Slug = $"cart-category-{suffix}" };
+            var brand = new Brand { Name = "Teste", Slug = $"cart-brand-{suffix}" };
+            var first = new Product { Name = "Primeiro", Slug = $"cart-first-{suffix}", Sku = $"CART-FIRST-{suffix}", Category = category, Brand = brand, Price = 50m, PriceSourceReference = "fonte", Published = true };
+            var second = new Product { Name = "Segundo", Slug = $"cart-second-{suffix}", Sku = $"CART-SECOND-{suffix}", Category = category, Brand = brand, Price = 30m, PriceSourceReference = "fonte", Published = true };
+            db.Products.AddRange(first, second); await db.SaveChangesAsync(); firstId = first.Id; secondId = second.Id;
+        }
+        using var customer = factory.CreateClient();
+        var email = $"cart-{Guid.NewGuid():N}@example.test";
+        Assert.Equal(HttpStatusCode.OK, (await Post(customer, "/api/v1/account/register", new { fullName = "Cliente Teste", email, phone = "11999999999", cpf = (string?)null, password = "StrongPassword1!", confirmPassword = "StrongPassword1!" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Add(customer, firstId, Guid.NewGuid().ToString(), 2)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Add(customer, secondId, Guid.NewGuid().ToString())).StatusCode);
+        var cart = (await customer.GetFromJsonAsync<CartResponse>("/api/v1/cart"))!;
+        Assert.Equal(2, cart.Items.Count); Assert.Equal(130m, cart.Subtotal);
+        var firstItem = cart.Items.Single(x => x.Quantity == 2);
+        using (var patch = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/cart/items/{firstItem.Id}") { Content = JsonContent.Create(new { quantity = 3 }) }) {
+            patch.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.NoContent, (await customer.SendAsync(patch)).StatusCode);
+        }
+        Assert.Equal(180m, (await customer.GetFromJsonAsync<CartResponse>("/api/v1/cart"))!.Subtotal);
+        using (var delete = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/cart/items/{firstItem.Id}")) {
+            delete.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.NoContent, (await customer.SendAsync(delete)).StatusCode);
+        }
+        cart = (await customer.GetFromJsonAsync<CartResponse>("/api/v1/cart"))!;
+        Assert.Single(cart.Items); Assert.Equal(30m, cart.Subtotal);
     }
     [Fact]
     public async Task Registration_rejects_missing_name_and_duplicate_email()

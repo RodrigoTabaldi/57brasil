@@ -65,3 +65,13 @@ it("cancels authentication without adding the product", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
+
+it("adds one published product from the catalog without starting checkout", async () => {
+  const fetchMock = vi.fn(async (input: string) => String(input).endsWith("/me") ? { ok: true, status: 200, json: async () => ({ fullName: "Cliente" }) } : { ok: true, status: 204 });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<AddToCart productId="published-product" cartOnly />);
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar ao carrinho" }));
+  await screen.findByText("Produto adicionado ao carrinho.");
+  expect(fetchMock).toHaveBeenCalledWith("/api/v1/cart/items", expect.objectContaining({ method: "POST", body: JSON.stringify({ productId: "published-product", quantity: 1 }) }));
+  expect(screen.queryByRole("button", { name: "COMPRAR" })).toBeNull();
+});

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-type Cart = { items: { productId: string; name: string; quantity: number }[] };
+type Cart = { items: { productId: string; name: string; quantity: number; needsReview: boolean }[] };
 
 export default function CheckoutPage() {
   const [cart, setCart] = useState<Cart | null>(null);
@@ -38,7 +38,8 @@ export default function CheckoutPage() {
     {error && <p role="alert">{error}</p>}
     {!cart && !error && <p>Carregando carrinho…</p>}
     {cart && cart.items.length === 0 && <p>Seu carrinho está vazio. <Link href="/produtos">Ver produtos</Link></p>}
-    {cart && cart.items.length > 0 && <>
+    {cart && cart.items.some(item => item.needsReview) && <p role="alert">Revise os produtos e preços no carrinho antes de continuar.</p>}
+    {cart && cart.items.length > 0 && !cart.items.some(item => item.needsReview) && <>
       <ul>{cart.items.map(item => <li key={item.productId}>{item.quantity} × {item.name}</li>)}</ul>
       {addressReady ? <section>
         <p>O pagamento ainda não está configurado. Nenhum pedido foi criado e nenhuma cobrança será realizada.</p>

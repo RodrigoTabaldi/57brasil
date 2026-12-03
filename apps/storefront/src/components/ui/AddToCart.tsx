@@ -5,7 +5,7 @@ import { AuthModal, currentUser } from "./AuthModal";
 import { formatPrice } from "../../lib/catalog";
 
 type ShippingOption = { serviceId: string; name: string; price: number; deliveryDays: number };
-export function AddToCart({ productId, price, slug, compact = false }: { productId: string; price?: number; slug?: string; compact?: boolean }) {
+export function AddToCart({ productId, price, slug, compact = false, cartOnly = false }: { productId: string; price?: number; slug?: string; compact?: boolean; cartOnly?: boolean }) {
   const router = useRouter();
   const maximum = 99;
   const [quantity, setQuantity] = useState("1");
@@ -18,6 +18,7 @@ export function AddToCart({ productId, price, slug, compact = false }: { product
   const intent = useRef<"cart" | "buy" | null>(null);
   const lock = useRef(false);
   const operationKey = useRef("");
+  const operationQuantity = useRef(0);
   const selected = Number(quantity);
   const valid = quantity !== "" && Number.isInteger(selected) && selected >= 1 && selected <= maximum;
 
@@ -33,7 +34,7 @@ export function AddToCart({ productId, price, slug, compact = false }: { product
         body: JSON.stringify({ productId, quantity: selected }),
       });
       if (response.status === 401) { setAuth(true); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { if (response.status < 500) operationKey.current = ""; throw new Error(); }
       const action = intent.current;
       intent.current = null;
       operationKey.current = "";
@@ -48,7 +49,7 @@ export function AddToCart({ productId, price, slug, compact = false }: { product
   async function add(action: "cart" | "buy") {
     if (lock.current || !valid) return;
     intent.current = action;
-    operationKey.current = crypto.randomUUID();
+    if (!operationKey.current || operationQuantity.current !== selected) { operationKey.current = crypto.randomUUID(); operationQuantity.current = selected; }
     lock.current = true;
     setPending(true);
     try {
@@ -70,6 +71,12 @@ export function AddToCart({ productId, price, slug, compact = false }: { product
     } catch { setStatus("Não foi possível cotar o frete. Confira o CEP e os dados logísticos do produto."); }
     finally { setQuoting(false); }
   }
+
+  if (cartOnly) return <div className="purchase-actions quick-buy">
+    <button type="button" onClick={() => void add("cart")} disabled={pending || !valid}>{pending ? "Aguarde…" : "Adicionar ao carrinho"}</button>
+    <p role="status" aria-live="polite">{status}</p>
+    {auth && <AuthModal onClose={() => { intent.current = null; setAuth(false); }} onSuccess={async () => { setAuth(false); await put(); }} />}
+  </div>;
 
   if (compact) return <div className="purchase-actions quick-buy">
     <button className="button" type="button" onClick={() => void add("buy")} disabled={pending || !valid}>{pending ? "Aguarde…" : "COMPRAR"}</button>

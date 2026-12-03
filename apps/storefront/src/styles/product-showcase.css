@@ -54,3 +54,4 @@
 @media(prefers-reduced-motion:reduce){.demo-product-page .demo-detail-art img,.demo-product-disclosure p{animation:none;transition:none}.demo-product-page .demo-detail-art:hover img{transform:none}}
 
 .product-image-label{position:absolute;z-index:2;left:12px;bottom:12px;padding:6px 9px;border-radius:5px;background:#fffdfbea;color:var(--graphite);font-size:.65rem;font-weight:800;letter-spacing:.02em}
+.catalog-product-card .quick-buy>button,.purchase-box .quick-buy>button{min-height:42px;padding:8px 12px;border:1px solid var(--ink);border-radius:4px;background:transparent;color:var(--ink);font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}.catalog-product-card .quick-buy>button:hover,.purchase-box .quick-buy>button:hover{border-color:var(--red-deep);color:var(--red-deep)}.catalog-product-card .quick-buy>button:disabled,.purchase-box .quick-buy>button:disabled{opacity:.6;cursor:wait}

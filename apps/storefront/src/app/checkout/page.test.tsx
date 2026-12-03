@@ -24,3 +24,10 @@ it("does not allow an empty cart to proceed", async () => {
   expect(await screen.findByText(/Seu carrinho está vazio/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Continuar para pagamento" })).toBeNull();
 });
+
+it("requires review before displaying the address form", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ items: [{ productId: "p", name: "Produto", quantity: 1, needsReview: true }] }) })));
+  render(<CheckoutPage />);
+  expect(await screen.findByText(/Revise os produtos e preços/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Continuar para pagamento" })).toBeNull();
+});
