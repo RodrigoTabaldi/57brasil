@@ -111,11 +111,9 @@ public sealed class AdminProductPublishingTests
         using (var draftCatalog = await client.GetAsync($"/api/v1/catalog-items?q={draftSku}")) {
             Assert.Equal(HttpStatusCode.OK, draftCatalog.StatusCode);
             using var json = System.Text.Json.JsonDocument.Parse(await draftCatalog.Content.ReadAsStringAsync());
-            var entry = Assert.Single(json.RootElement.GetProperty("items").EnumerateArray());
-            Assert.Equal(draftId, entry.GetProperty("id").GetGuid());
-            Assert.False(entry.TryGetProperty("price", out _));
+            Assert.Empty(json.RootElement.GetProperty("items").EnumerateArray());
         }
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/catalog-items/{draftSku.ToLowerInvariant()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/catalog-items/{draftSku.ToLowerInvariant()}")).StatusCode);
         using (var customer = factory.CreateClient()) {
             Assert.Equal(HttpStatusCode.OK, (await Send(customer, HttpMethod.Post, "/api/v1/account/login", new { email = customerEmail, password = "StrongPassword1!" })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await Send(customer, HttpMethod.Patch, draftPath, new { published = true })).StatusCode);
