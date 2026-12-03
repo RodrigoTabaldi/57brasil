@@ -107,6 +107,20 @@ public sealed class AdminProductPublishingTests
             Assert.Equal("Nome hist?rico", item.GetProperty("buyerName").GetString());
             Assert.Equal("Endere?o hist?rico", item.GetProperty("shippingAddress").GetString());
         }
+        var supplierPath = $"/api/v1/admin/orders/{historicalOrderId}/supplier-confirmation";
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(client, HttpMethod.Post, supplierPath, new { status = "Confirmed", details = "Fornecedor, protocolo 123" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Post, supplierPath, new { status = "Pending", details = " " })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Post, supplierPath, new { status = "Pending", details = "Contato iniciado" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Post, supplierPath, new { status = "Unavailable", details = "SKU-1 indispon?vel; protocolo 123" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(client, HttpMethod.Post, supplierPath, new { status = "Confirmed", details = "Sem nova consulta" })).StatusCode);
+        using (var operational = await client.GetAsync($"/api/v1/admin/orders?q={historicalOrderId}&supplierStatus=Unavailable"))
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(await operational.Content.ReadAsStringAsync());
+            var item = Assert.Single(json.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal("cancelled", item.GetProperty("status").GetString());
+            Assert.Equal("Unavailable", item.GetProperty("supplierStatus").GetString());
+            Assert.Equal(2, item.GetProperty("supplierEvents").GetArrayLength());
+        }
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/admin/orders?status=shipped")).StatusCode);
         var pageSuffix = Guid.NewGuid().ToString("N");
         await using (var seedScope = factory.Services.CreateAsyncScope())

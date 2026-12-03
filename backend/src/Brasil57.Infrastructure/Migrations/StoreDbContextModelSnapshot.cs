@@ -327,6 +327,12 @@ namespace Brasil57.Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<string>("SupplierStatus")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CartId");
@@ -854,6 +860,38 @@ namespace Brasil57.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Brasil57.Domain.SupplierConfirmationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "CreatedAt");
+
+                    b.ToTable("SupplierConfirmationEvents");
+                });
+
             modelBuilder.Entity("Brasil57.Domain.VehicleMake", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1296,6 +1334,15 @@ namespace Brasil57.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Brasil57.Domain.SupplierConfirmationEvent", b =>
+                {
+                    b.HasOne("Brasil57.Domain.Order", null)
+                        .WithMany("SupplierEvents")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Brasil57.Domain.VehicleModel", b =>
                 {
                     b.HasOne("Brasil57.Domain.VehicleMake", "Make")
@@ -1377,6 +1424,8 @@ namespace Brasil57.Infrastructure.Migrations
             modelBuilder.Entity("Brasil57.Domain.Order", b =>
                 {
                     b.Navigation("Items");
+
+                    b.Navigation("SupplierEvents");
                 });
 
             modelBuilder.Entity("Brasil57.Domain.Product", b =>

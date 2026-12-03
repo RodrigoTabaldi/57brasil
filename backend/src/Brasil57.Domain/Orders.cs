@@ -1,5 +1,21 @@
 namespace Brasil57.Domain;
 
+public enum SupplierStatus { NotRequested, Pending, Confirmed, Unavailable }
+public static class SupplierConfirmationPolicy
+{
+    public static bool CanTransition(SupplierStatus current, SupplierStatus next) =>
+        next == SupplierStatus.Pending && current != SupplierStatus.Pending ||
+        current == SupplierStatus.Pending && (next == SupplierStatus.Confirmed || next == SupplierStatus.Unavailable);
+}
+public sealed class SupplierConfirmationEvent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrderId { get; set; }
+    public SupplierStatus Status { get; set; }
+    public Guid ActorId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public required string Details { get; set; }
+}
 public enum OrderStatus { AwaitingPayment, Paid, Cancelled }
 
 public sealed class Order
@@ -21,6 +37,8 @@ public sealed class Order
     public string? ShippingState { get; set; }
     public string? ShippingAddress { get; set; }
     public OrderStatus Status { get; set; } = OrderStatus.AwaitingPayment;
+    public SupplierStatus SupplierStatus { get; set; } = SupplierStatus.NotRequested;
+    public List<SupplierConfirmationEvent> SupplierEvents { get; set; } = [];
     public decimal ItemsTotal { get; set; }
     public decimal ShippingTotal { get; set; }
     public string? ShippingServiceId { get; set; }
