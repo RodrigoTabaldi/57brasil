@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-type Cart = { items: { productId: string; name: string; quantity: number; available: number }[] };
+type Cart = { items: { productId: string; name: string; quantity: number }[] };
 
 export default function CheckoutPage() {
   const [cart, setCart] = useState<Cart | null>(null);
@@ -33,7 +33,6 @@ export default function CheckoutPage() {
     setAddressReady(true);
   }
 
-  const unavailable = cart?.items.some(item => item.quantity > item.available);
   return <main id="main-content" className="container empty-page">
     <h1>{addressReady ? "Pagamento" : "Endereço de entrega"}</h1>
     {error && <p role="alert">{error}</p>}
@@ -41,7 +40,7 @@ export default function CheckoutPage() {
     {cart && cart.items.length === 0 && <p>Seu carrinho está vazio. <Link href="/produtos">Ver produtos</Link></p>}
     {cart && cart.items.length > 0 && <>
       <ul>{cart.items.map(item => <li key={item.productId}>{item.quantity} × {item.name}</li>)}</ul>
-      {unavailable ? <p>Revise a disponibilidade dos produtos no <Link href="/carrinho">carrinho</Link>.</p> : addressReady ? <section>
+      {addressReady ? <section>
         <p>O pagamento ainda não está configurado. Nenhum pedido foi criado e nenhuma cobrança será realizada.</p>
         <p>O endereço informado não foi salvo. A finalização será liberada após a integração e os testes de pedido, reserva, frete e pagamento.</p>
         <button type="button" onClick={() => setAddressReady(false)}>Voltar ao endereço</button>

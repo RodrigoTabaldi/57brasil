@@ -24,6 +24,7 @@ public sealed class AdminProductPublishingTests
         });
         Guid categoryId, placeholderBrandId, realBrandId;
         var adminEmail = $"admin-{Guid.NewGuid():N}@example.test";
+        var customerEmail = $"customer-{Guid.NewGuid():N}@example.test";
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
@@ -45,6 +46,7 @@ public sealed class AdminProductPublishingTests
             var admin = new StoreUser { UserName = adminEmail, Email = adminEmail, FullName = "Admin Teste" };
             Assert.True((await users.CreateAsync(admin, "StrongPassword1!")).Succeeded);
             Assert.True((await users.AddToRoleAsync(admin, "Administrator")).Succeeded);
+            Assert.True((await users.CreateAsync(new StoreUser { UserName = customerEmail, Email = customerEmail, FullName = "Cliente Teste" }, "StrongPassword1!")).Succeeded);
         }
 
         using var client = factory.CreateClient();
@@ -96,6 +98,43 @@ public sealed class AdminProductPublishingTests
             Assert.Equal(HttpStatusCode.OK, (await Send(customer, HttpMethod.Post, "/api/v1/account/login", new { email = adminEmail, password = "StrongPassword1!" })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await customer.GetAsync("/api/v1/admin/accounts")).StatusCode);
         }
+        var draftSku = $"DRAFT-{Guid.NewGuid():N}";
+        var draftInput = new { name = "Produto de teste", slug = draftSku.ToLowerInvariant(), sku = draftSku, categoryId, brandId = realBrandId, price = 10m, stock = 0, published = false, priceSourceReference = "Tabela verificada 123", weightKg = 1m, heightCm = 1m, widthCm = 1m, lengthCm = 1m };
+        using (var customer = factory.CreateClient()) {
+            Assert.Equal(HttpStatusCode.OK, (await Send(customer, HttpMethod.Post, "/api/v1/account/login", new { email = customerEmail, password = "StrongPassword1!" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(customer, HttpMethod.Post, "/api/v1/admin/products", draftInput)).StatusCode);
+        }
+        var createdDraft = await Send(client, HttpMethod.Post, "/api/v1/admin/products", draftInput);
+        Assert.Equal(HttpStatusCode.Created, createdDraft.StatusCode);
+        var draftId = (await createdDraft.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("id").GetGuid();
+        var draftPath = $"/api/v1/admin/products/{draftId}";
+        using (var draftCatalog = await client.GetAsync($"/api/v1/catalog-items?q={draftSku}")) {
+            Assert.Equal(HttpStatusCode.OK, draftCatalog.StatusCode);
+            using var json = System.Text.Json.JsonDocument.Parse(await draftCatalog.Content.ReadAsStringAsync());
+            Assert.Empty(json.RootElement.GetProperty("items").EnumerateArray());
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/catalog-items/{draftSku.ToLowerInvariant()}")).StatusCode);
+        using (var customer = factory.CreateClient()) {
+            Assert.Equal(HttpStatusCode.OK, (await Send(customer, HttpMethod.Post, "/api/v1/account/login", new { email = customerEmail, password = "StrongPassword1!" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(customer, HttpMethod.Patch, draftPath, new { published = true })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(customer, HttpMethod.Post, $"{draftPath}/images", new { url = "https://example.test/image.jpg", altText = "Imagem", sortOrder = 0 })).StatusCode);
+        }
+        var newSlug = $"edited-{Guid.NewGuid():N}";
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Patch, draftPath, new { name = "Produto editado", slug = newSlug, description = "Especifica??es t?cnicas" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Patch, draftPath, new { applicationNotes = "Aplica??o sem fonte" })).StatusCode);
+        var firstImage = await Send(client, HttpMethod.Post, $"{draftPath}/images", new { url = "https://example.test/first.jpg", altText = "Primeira", sortOrder = 0 });
+        var secondImage = await Send(client, HttpMethod.Post, $"{draftPath}/images", new { url = "https://example.test/second.jpg", altText = "Segunda", sortOrder = 1 });
+        Assert.Equal(HttpStatusCode.Created, firstImage.StatusCode); Assert.Equal(HttpStatusCode.Created, secondImage.StatusCode);
+        var firstId = (await firstImage.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("id").GetGuid();
+        var secondId = (await secondImage.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Put, $"{draftPath}/images/order", new { imageIds = new[] { firstId, firstId } })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Put, $"{draftPath}/images/order", new { imageIds = new[] { secondId, firstId } })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Patch, draftPath, new { published = true })).StatusCode);
+        using (var published = await client.GetAsync($"/api/v1/products/{newSlug}")) { Assert.Equal(HttpStatusCode.OK, published.StatusCode); Assert.True((await published.Content.ReadAsStringAsync()).IndexOf("second.jpg") < (await published.Content.ReadAsStringAsync()).IndexOf("first.jpg")); }
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Delete, $"{draftPath}/images/{firstId}", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(client, HttpMethod.Patch, draftPath, new { published = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/products/{newSlug}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/catalog-items/{newSlug}")).StatusCode);
         var sku = $"PUBLISH-{Guid.NewGuid():N}";
         object Input(Guid brandId) => new { name = "Peça verificada", slug = sku.ToLowerInvariant(), sku, categoryId, brandId,
             price = 10m, stock = 1, published = true, weightKg = 1m, heightCm = 1m, widthCm = 1m, lengthCm = 1m,

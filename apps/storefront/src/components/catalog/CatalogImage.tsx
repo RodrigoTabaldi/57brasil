@@ -5,7 +5,7 @@ import { ImageOff } from "lucide-react";
 import { useState } from "react";
 
 type Props = {
-  src: string;
+  src: string | null;
   alt: string;
   sizes: string;
   priority?: boolean;
@@ -14,7 +14,7 @@ type Props = {
 export function CatalogImage({ src, alt, sizes, priority = false }: Props) {
   const [failed, setFailed] = useState(false);
 
-  if (failed) {
+  if (failed || !src) {
     return <div className="catalog-image-fallback" role="img" aria-label={`${alt}. Imagem indisponível`}>
       <ImageOff size={30} strokeWidth={1.5} aria-hidden="true" />
       <span>Imagem indisponível</span>
