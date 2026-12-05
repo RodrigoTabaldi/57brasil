@@ -11,7 +11,11 @@ public static partial class AdminEndpoints
 {
     public static void MapAdmin(this IEndpointRouteBuilder app)
     {
+        var environment = app.ServiceProvider.GetRequiredService<IHostEnvironment>();
+        var configuration = app.ServiceProvider.GetRequiredService<IConfiguration>();
+        var localAdminWithoutMfa = environment.IsDevelopment() && configuration.GetValue<bool>("Admin:LocalWithoutMfa");
         var admin = app.MapGroup("/api/v1/admin");
+        admin.MapGet("/identity", () => Results.NoContent()).RequireAuthorization(policy => policy.RequireRole("Administrator"));
         admin.MapPost("/session", async (HttpContext context, AdminLogin input, UserManager<StoreUser> users, SignInManager<StoreUser> signIn) => {
             if (!SameOrigin(context)) return Results.StatusCode(403);
             if (string.IsNullOrWhiteSpace(input.Email) || string.IsNullOrWhiteSpace(input.Password)) return Results.BadRequest();
@@ -19,6 +23,10 @@ public static partial class AdminEndpoints
             if (user is null || !await users.IsInRoleAsync(user, "Administrator")) return Results.Unauthorized();
             var result = await signIn.CheckPasswordSignInAsync(user, input.Password, true);
             if (!result.Succeeded) return Results.Unauthorized();
+            if (localAdminWithoutMfa) {
+                await signIn.SignInAsync(user, false);
+                return Results.NoContent();
+            }
             if (!await users.GetTwoFactorEnabledAsync(user)) {
                 if (await users.GetAuthenticatorKeyAsync(user) is null) await users.ResetAuthenticatorKeyAsync(user);
                 await signIn.SignInWithClaimsAsync(user, false, [new Claim("admin_setup", "true")]); return Results.Ok(new { setupRequired = true });
@@ -49,7 +57,10 @@ public static partial class AdminEndpoints
             await signIn.SignInWithClaimsAsync(user, false, [new Claim("admin_mfa", "true")]);
             return Results.Ok(new { recoveryCodes = codes });
         }).RequireRateLimiting("account");
-        var protectedAdmin = admin.MapGroup("").RequireAuthorization(policy => policy.RequireRole("Administrator").RequireClaim("admin_mfa", "true"));
+        var protectedAdmin = admin.MapGroup("").RequireAuthorization(policy => {
+            policy.RequireRole("Administrator");
+            if (!localAdminWithoutMfa) policy.RequireClaim("admin_mfa", "true");
+        });
         protectedAdmin.MapGet("/session", () => Results.NoContent());
         protectedAdmin.MapDelete("/session", async (HttpContext context, SignInManager<StoreUser> signIn) => { if (!SameOrigin(context)) return Results.StatusCode(403); await signIn.SignOutAsync(); return Results.NoContent(); });
         protectedAdmin.MapGet("/dashboard", async (StoreDbContext db, CancellationToken ct) => Results.Ok(new { products = await db.Products.CountAsync(ct), publishedProducts = await db.Products.CountAsync(x => x.Published, ct) }));

@@ -15,7 +15,7 @@ export function AccountMenu() {
     async function refresh() {
       const [account, adminSession] = await Promise.all([
         currentUser().catch(() => null),
-        fetch("/api/v1/admin/session", { cache: "no-store" }).then(r => r.ok).catch(() => false),
+        fetch("/api/v1/admin/identity", { cache: "no-store" }).then(r => r.ok).catch(() => false),
       ]);
       if (active) { setUser(account); setAdmin(adminSession); }
     }
@@ -25,7 +25,7 @@ export function AccountMenu() {
   }, []);
 
   async function logout() {
-    const response = await fetch(admin ? "/api/v1/admin/session" : "/api/v1/account/logout", { method: admin ? "DELETE" : "POST" });
+    const response = await fetch("/api/v1/account/logout", { method: "POST" });
     if (response.ok) {
       setUser(null); setAdmin(false);
       window.dispatchEvent(new Event("auth-updated"));
