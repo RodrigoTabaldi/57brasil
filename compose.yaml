@@ -35,6 +35,7 @@
     environment:
       ASPNETCORE_URLS: http://+:8080
       ASPNETCORE_ENVIRONMENT: Development
+      Admin__LocalWithoutMfa: "true"
       DataProtection__KeyPath: /keys
       Shipping__Token: ${SHIPPING_TOKEN:-}
       Shipping__OriginCep: ${SHIPPING_ORIGIN_CEP:-}
