@@ -2,7 +2,6 @@
   email {$ACME_EMAIL}
 }
 (api_upstreams) {
-  reverse_proxy api-1:8080 api-2:8080 {
     lb_policy round_robin
     health_uri /health/ready
     health_interval 10s
@@ -12,13 +11,15 @@
       dial_timeout 2s
       response_header_timeout 15s
     }
-  }
 }
 # Apenas na rede interna do Compose; evita depender do domínio público no SSR.
 :8080 {
   @backend path /api/* /health/*
   handle @backend {
-    import api_upstreams
+    reverse_proxy api-1:8080 api-2:8080 {
+      import api_upstreams
+      header_up X-Brasil57-Internal "{$INTERNAL_API_TOKEN}"
+    }
   }
   respond 404
 }
@@ -44,7 +45,10 @@
   }
   @backend path /api/* /health/*
   handle @backend {
-    import api_upstreams
+    reverse_proxy api-1:8080 api-2:8080 {
+      import api_upstreams
+      header_up -X-Brasil57-Internal
+    }
   }
   handle {
     reverse_proxy storefront:3000 storefront-2:3000 {

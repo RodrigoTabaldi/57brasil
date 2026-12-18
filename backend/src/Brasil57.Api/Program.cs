@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using StackExchange.Redis;
 using System.Threading.RateLimiting;
+using System.Security.Cryptography;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
@@ -73,7 +75,19 @@ if (webhookEnabled)
     builder.Services.AddTransient<IPaymentProvider>(sp => new MercadoPagoPaymentProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("payment"), accessToken, webhookSecret, siteUrl));
 }
 builder.Services.Configure<ForwardedHeadersOptions>(options => { options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost; options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12)); });
-builder.Services.AddRateLimiter(options => { options.RejectionStatusCode = 429; options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })); });
+var internalToken = builder.Configuration["InternalRequests:Token"];
+var internalTokenBytes = string.IsNullOrWhiteSpace(internalToken) ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(internalToken);
+var internalPermitLimit = Math.Clamp(builder.Configuration.GetValue("InternalRequests:PermitLimit", 1200), 120, 12000);
+builder.Services.AddRateLimiter(options => {
+    options.RejectionStatusCode = 429;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => {
+        var value = context.Request.Headers["X-Brasil57-Internal"];
+        var supplied = value.Count == 1 ? Encoding.UTF8.GetBytes(value.ToString()) : Array.Empty<byte>();
+        var isInternal = internalTokenBytes.Length >= 32 && supplied.Length == internalTokenBytes.Length && CryptographicOperations.FixedTimeEquals(supplied, internalTokenBytes);
+        var partition = isInternal ? "internal" : $"external:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+        return RateLimitPartition.GetFixedWindowLimiter(partition, _ => new FixedWindowRateLimiterOptions { PermitLimit = isInternal ? internalPermitLimit : 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+    });
+});
 builder.Services.AddRateLimiter(options => options.AddPolicy("account", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })));
 var app = builder.Build();
 if (args.Contains("--migrate", StringComparer.Ordinal))
@@ -126,8 +140,10 @@ api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, Catalo
     // Compatibility claims require current verified data.
     return vehicleType is null ? await router.ReadAsync(ReadCatalog, ct) : await ReadCatalog(primary);
 });
-api.MapGet("/catalog-items/groups", async (CatalogReadRouter router, CancellationToken ct) => await router.ReadAsync(async db => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5)).GroupBy(x => new { Name = x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, Slug = x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug }).Select(x => new { x.Key.Name, x.Key.Slug, Count = x.Count() }).OrderBy(x => x.Name).ToListAsync(ct), ct));
-api.MapGet("/catalog-items/categories", async (CatalogReadRouter router, CancellationToken ct) => await router.ReadAsync(async db => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5) && x.Category.ParentId != null).GroupBy(x => new { x.Category.Name, x.Category.Slug, GroupSlug = x.Category.Parent!.Slug }).Select(x => new { x.Key.Name, x.Key.Slug, x.Key.GroupSlug, Count = x.Count() }).OrderBy(x => x.Name).ToListAsync(ct), ct));
+api.MapGet("/catalog-items/groups", async (CatalogReadRouter router, CatalogTaxonomyCache cache, CancellationToken ct) =>
+    await cache.GetOrLoadAsync(CatalogTaxonomyCache.DiscoveryGroupsKey, () => router.ReadAsync(async db => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5)).GroupBy(x => new { Name = x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, Slug = x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug }).OrderBy(x => x.Key.Name).Select(x => new CatalogGroupOption(x.Key.Name, x.Key.Slug, x.Count())).ToListAsync(ct), ct), ct, TimeSpan.FromSeconds(5)));
+api.MapGet("/catalog-items/categories", async (CatalogReadRouter router, CatalogTaxonomyCache cache, CancellationToken ct) =>
+    await cache.GetOrLoadAsync(CatalogTaxonomyCache.DiscoveryCategoriesKey, () => router.ReadAsync(async db => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5) && x.Category.ParentId != null).GroupBy(x => new { x.Category.Name, x.Category.Slug, GroupSlug = x.Category.Parent!.Slug }).OrderBy(x => x.Key.Name).Select(x => new CatalogCategoryOption(x.Key.Name, x.Key.Slug, x.Key.GroupSlug, x.Count())).ToListAsync(ct), ct), ct, TimeSpan.FromSeconds(5)));
 api.MapGet("/catalog-items/{slug}", async (string slug, StoreDbContext db, CancellationToken ct) => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5) && x.Slug == slug).Select(x => new { x.Id, x.Name, x.Slug, Group = x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, GroupSlug = x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, Category = x.Category.Name, CategorySlug = x.Category.Slug, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), x.Sku, x.ManufacturerCode, Brand = x.Brand.Name, x.ShortDescription, x.Description }).FirstOrDefaultAsync(ct) is { } item ? Results.Ok(item) : Results.NotFound());
 api.MapPost("/products/{productId:guid}/purchase-requests", async (Guid productId, HttpContext context, ProductPurchaseRequestInput input, StoreDbContext db, CancellationToken ct) => {
     if (!SameOrigin(context)) return Results.StatusCode(403);

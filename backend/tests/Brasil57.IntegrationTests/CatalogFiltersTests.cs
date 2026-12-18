@@ -13,6 +13,35 @@ namespace Brasil57.IntegrationTests;
 public sealed class CatalogFiltersTests
 {
     [Fact]
+    public async Task Discovery_groups_cache_expires_and_reflects_database_changes()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
+            ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
+        var options = new DbContextOptionsBuilder<StoreDbContext>().UseNpgsql(connection).Options;
+        var suffix = Guid.NewGuid().ToString("N");
+        var category = new Category { Name = $"Antes {suffix}", Slug = $"group-{suffix}" };
+        var product = new Product { Name = "Teste", Slug = $"product-{suffix}", Sku = $"57BR-{suffix}", Category = category, Brand = new Brand { Name = "Teste", Slug = $"brand-{suffix}" }, CatalogVisible = true, Inventory = new InventoryItem() };
+        await using (var db = new StoreDbContext(options)) { await db.Database.MigrateAsync(); db.Products.Add(product); await db.SaveChangesAsync(); }
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("ConnectionStrings:Default", connection);
+            builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-cache-{suffix}"));
+        });
+        using var client = factory.CreateClient();
+        var firstResponse = await client.GetAsync("/api/v1/catalog-items/groups");
+        var before = await firstResponse.Content.ReadAsStringAsync();
+        Assert.True(firstResponse.IsSuccessStatusCode, before);
+        Assert.Contains($"Antes {suffix}", before);
+        await using (var db = new StoreDbContext(options)) { var item = await db.Categories.SingleAsync(x => x.Id == category.Id); item.Name = $"Depois {suffix}"; await db.SaveChangesAsync(); }
+        var cached = await client.GetStringAsync("/api/v1/catalog-items/groups");
+        Assert.Contains($"Antes {suffix}", cached);
+        await Task.Delay(TimeSpan.FromSeconds(6));
+        var refreshed = await client.GetStringAsync("/api/v1/catalog-items/groups");
+        Assert.Contains($"Depois {suffix}", refreshed);
+        Assert.DoesNotContain($"Antes {suffix}", refreshed);
+    }
+
+    [Fact]
     public void Vehicle_family_filter_translates_to_gin_indexable_containment()
     {
         var options = new DbContextOptionsBuilder<StoreDbContext>()

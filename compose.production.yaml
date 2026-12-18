@@ -22,6 +22,7 @@ services:
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?Defina SITE_DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL:?Defina ACME_EMAIL}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Defina INTERNAL_API_TOKEN}
     volumes:
       - ./infrastructure/caddy/Caddyfile.prod:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -56,6 +57,8 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ASPNETCORE_ENVIRONMENT: Production
       DataProtection__KeyPath: /keys
+      InternalRequests__Token: ${INTERNAL_API_TOKEN:?Defina INTERNAL_API_TOKEN}
+      InternalRequests__PermitLimit: ${INTERNAL_API_PERMIT_LIMIT:-1200}
       ConnectionStrings__Default: Host=db;Database=brasil57;Username=brasil57;Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD};Maximum Pool Size=${DB_API_POOL_MAX:-20}
       ConnectionStrings__CatalogReplica: Host=db-replica;Database=brasil57;Username=brasil57;Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD};Maximum Pool Size=${DB_REPLICA_POOL_MAX:-10};Timeout=2
       Redis__Host: redis
