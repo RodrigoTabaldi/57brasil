@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { AuthModal, currentUser } from "@/components/ui/AuthModal";
 
-export function ProductPurchaseRequest({ productId }: { productId: string }) {
+export function ProductPurchaseRequest({ productId, buttonLabel = "Solicitar compra", buttonClassName = "button", showCartButton = false }: { productId: string; buttonLabel?: string; buttonClassName?: string; showCartButton?: boolean }) {
   const [open, setOpen] = useState(false);
   const [auth, setAuth] = useState(false);
   const [pending, setPending] = useState(false);
@@ -13,6 +13,10 @@ export function ProductPurchaseRequest({ productId }: { productId: string }) {
   async function start() {
     try { if (await currentUser()) setOpen(true); else setAuth(true); }
     catch { setStatus("Não foi possível verificar sua sessão."); }
+  }
+
+  function handleCartNotice() {
+    setStatus("Este item está sob consulta: clique em Comprar para solicitar confirmação de preço e disponibilidade antes de adicioná-lo a um pedido.");
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -33,8 +37,15 @@ export function ProductPurchaseRequest({ productId }: { productId: string }) {
     finally { lock.current = false; setPending(false); }
   }
 
-  return <div>
-    {!open && <button type="button" className="button" onClick={() => void start()}>Solicitar compra</button>}
+  return <div className="part-purchase-actions">
+    {!open && (
+      <div className="part-purchase-row">
+        <button type="button" className={buttonClassName} onClick={() => void start()}>{buttonLabel}</button>
+        {showCartButton && (
+          <button type="button" className="part-add-cart-btn" onClick={handleCartNotice}>Adicionar ao carrinho</button>
+        )}
+      </div>
+    )}
     {open && <form onSubmit={event => void submit(event)}>
       <p>O preço e a disponibilidade serão confirmados antes de qualquer compra. Nenhuma cobrança será feita agora.</p>
       <p><label>Quantidade <input name="quantity" type="number" min="1" max="99" defaultValue="1" required /></label></p>

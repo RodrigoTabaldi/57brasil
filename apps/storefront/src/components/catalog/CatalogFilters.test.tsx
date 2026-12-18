@@ -17,7 +17,7 @@ it("restores real catalog filters and preserves the search when changing categor
   render(<CatalogFilters facets={facets} query="cabo" brand="bosch" category="ignicao" count={1} />);
 
   expect(screen.getByRole("searchbox", { name: "Nome ou código" }).getAttribute("value")).toBe("cabo");
-  expect(screen.getByRole("combobox", { name: "Categoria" }).getAttribute("name")).toBe("categoria");
+  expect(screen.getByRole("combobox", { name: "Tipo de peça" }).getAttribute("name")).toBe("categoria");
   expect(screen.getByRole("combobox", { name: "Marca da peça" }).getAttribute("name")).toBe("marca");
   expect(screen.getByRole("link", { name: /Freios/ }).getAttribute("href")).toBe("/?q=cabo&categoria=freios&marca=bosch#catalogo");
   expect(screen.getByRole("link", { name: /Ignição/ }).getAttribute("aria-current")).toBe("page");
@@ -46,10 +46,14 @@ it("only offers automaker brand filters for the illustrative catalog", () => {
     { slug: "volkswagen", name: "Volkswagen", count: 168 },
   ];
   render(<CatalogFilters facets={facets} makes={makes} catalogItems count={5} />);
+  expect(screen.getByRole("heading", { name: "Peças mais procuradas" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /Lanterna e iluminação/ }).getAttribute("href")).toBe("/?categoria=iluminacao#catalogo");
+  expect(screen.getByRole("link", { name: /Freios/ }).getAttribute("href")).toBe("/?categoria=freios#catalogo");
   expect(screen.getByRole("heading", { name: "Marcas em destaque" })).toBeTruthy();
   expect(screen.getByRole("link", { name: /Chevrolet/ }).getAttribute("href")).toBe("/?montadora=chevrolet#catalogo");
   expect(screen.getByRole("searchbox", { name: "Nome ou código" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Moto" }).getAttribute("href")).toBe("/?tipo=moto#catalogo");
+  expect(screen.getByRole("combobox", { name: "Tipo de peça" }).getAttribute("name")).toBe("categoria");
   expect(screen.getByRole("combobox", { name: "Marca" }).getAttribute("name")).toBe("montadora");
   expect(screen.queryByRole("combobox", { name: "Marca da peça" })).toBeNull();
 });

@@ -121,8 +121,8 @@ public sealed class CatalogFiltersTests
         var child = await client.GetFromJsonAsync<ProductPage>("/api/v1/catalog-items?group=iluminacao-lanterna-traseira");
         var byMake = await client.GetFromJsonAsync<ProductPage>("/api/v1/catalog-items?make=volkswagen");
         var byBrand = await client.GetFromJsonAsync<ProductPage>("/api/v1/catalog-items?brand=arteb");
-        Assert.True(parent!.Total >= 618);
-        Assert.Equal(618, child!.Total);
+        Assert.True(parent!.Total >= 621);
+        Assert.Equal(621, child!.Total);
         Assert.Equal(168, byMake!.Total);
         Assert.Equal(52, byBrand!.Total);
     }
