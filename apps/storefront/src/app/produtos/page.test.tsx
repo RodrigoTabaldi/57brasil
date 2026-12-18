@@ -87,6 +87,8 @@ it("exposes vehicle make and manufacturer brand filters for catalog items", asyn
   const query = catalogMocks.getPartTypes.mock.calls[0][0] as URLSearchParams;
   expect(query.get("make")).toBe("volkswagen");
   expect(query.get("brand")).toBe("arteb");
+  expect(catalogMocks.getProducts).not.toHaveBeenCalled();
+  expect(screen.getByText(/O filtro de montadora ainda não está disponível para produtos publicados/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Próxima" }).getAttribute("href")).toBe("/produtos?montadora=volkswagen&marca=arteb&page=2#pecas-catalogadas");
 });
 

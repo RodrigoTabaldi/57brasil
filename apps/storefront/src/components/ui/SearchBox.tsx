@@ -16,7 +16,7 @@ export function SearchBox() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (query.trim().length < 2) { setItems([]); setOpen(false); return; }
+    if (query.trim().length < 2) { setLoading(false); return; }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
@@ -24,6 +24,7 @@ export function SearchBox() {
         const response = await fetch(`/api/v1/part-types?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal });
         if (!response.ok) throw new Error("Busca indisponível");
         const data = await response.json() as { items: Suggestion[] };
+        if (controller.signal.aborted) return;
         setItems(data.items.slice(0, 5));
         setOpen(true);
         setActive(-1);
@@ -45,7 +46,7 @@ export function SearchBox() {
 
   return <form className="search search-wrapper" action="/produtos" role="search">
     <label className="sr-only" htmlFor="search">Buscar peças cadastradas</label>
-    <input id="search" name="q" type="search" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={keyDown}
+    <input id="search" name="q" type="search" value={query} onChange={event => { setItems([]); setOpen(false); setActive(-1); setLoading(false); setQuery(event.target.value); }} onKeyDown={keyDown}
       onFocus={() => { if (items.length) setOpen(true); }} onBlur={() => setTimeout(() => setOpen(false), 150)}
       placeholder="Ex.: filtro de óleo…" autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open}
       aria-controls="search-suggestions" aria-activedescendant={active >= 0 ? `suggestion-${active}` : undefined} />
