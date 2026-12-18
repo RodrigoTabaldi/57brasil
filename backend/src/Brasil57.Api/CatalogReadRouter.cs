@@ -28,7 +28,21 @@ internal sealed class CatalogReadRouter(StoreDbContext primary, IConfiguration c
             {
                 await replica.Database.OpenConnectionAsync(ct);
                 await using var command = replica.Database.GetDbConnection().CreateCommand();
-                command.CommandText = "SELECT pg_is_in_recovery() AND COALESCE(EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp()) <= @max_lag, false)";
+                // An idle, caught-up standby can have an old or null replay timestamp.
+                // Its receiver must be streaming, recently heard from the primary,
+                // and replayed through the latest WAL position reported by it.
+                command.CommandText = """
+                    SELECT pg_is_in_recovery() AND (
+                        COALESCE(EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp()) <= @max_lag, false)
+                        OR EXISTS (
+                            SELECT 1 FROM pg_stat_wal_receiver
+                            WHERE status = 'streaming'
+                              AND last_msg_receipt_time >= now() - make_interval(secs => @max_lag)
+                              AND latest_end_lsn IS NOT NULL
+                              AND pg_last_wal_replay_lsn() >= latest_end_lsn
+                        )
+                    )
+                    """;
                 var parameter = command.CreateParameter();
                 parameter.ParameterName = "max_lag";
                 parameter.Value = _maxLagSeconds;
