@@ -18,7 +18,7 @@ it("restores real catalog filters and preserves the search when changing categor
 
   expect(screen.getByRole("searchbox", { name: "Nome ou código" }).getAttribute("value")).toBe("cabo");
   expect(screen.getByRole("combobox", { name: "Categoria" }).getAttribute("name")).toBe("categoria");
-  expect(screen.getByRole("combobox", { name: "Marca" }).getAttribute("name")).toBe("marca");
+  expect(screen.getByRole("combobox", { name: "Marca da peça" }).getAttribute("name")).toBe("marca");
   expect(screen.getByRole("link", { name: /Freios/ }).getAttribute("href")).toBe("/?q=cabo&categoria=freios&marca=bosch#catalogo");
   expect(screen.getByRole("link", { name: /Ignição/ }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("link", { name: "Carro" }).getAttribute("href")).toBe("/?q=cabo&categoria=ignicao&marca=bosch&tipo=carro#catalogo");
@@ -26,7 +26,7 @@ it("restores real catalog filters and preserves the search when changing categor
 
 it("disables the brand filter when no real brands are registered", () => {
   render(<CatalogFilters facets={{ categories: facets.categories, brands: [] }} count={30} />);
-  expect(screen.getByRole("combobox", { name: "Marca" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("combobox", { name: "Marca da peça" }).hasAttribute("disabled")).toBe(true);
 });
 
 it("restores the four original search tabs without claiming unverified vehicle fitment", () => {
@@ -45,5 +45,6 @@ it("only offers supported filters for the illustrative catalog", () => {
   expect(screen.getByRole("link", { name: /Freios/ }).getAttribute("href")).toBe("/?categoria=freios#catalogo");
   expect(screen.getByRole("searchbox", { name: "Nome ou código" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Moto" }).getAttribute("href")).toBe("/?tipo=moto#catalogo");
-  expect(screen.queryByRole("combobox", { name: "Marca" })).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Marca da peça" }).getAttribute("name")).toBe("marca");
+  expect(screen.getByRole("combobox", { name: "Montadora" }).getAttribute("name")).toBe("montadora");
 });

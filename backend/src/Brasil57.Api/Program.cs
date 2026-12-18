@@ -135,7 +135,7 @@ api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, Catalo
     if (vehicleType is not null) query = query.Where(x => x.CompatibilitySourceReference != null && x.CompatibilitySourceReference.Trim().Length >= 5 && x.VehicleFamilies.Contains(vehicleType));
     var total = await query.CountAsync(ct);
     if ((currentPage - 1) * 24 >= total) return new CatalogDiscoveryPage([], total, currentPage, 24, vehicleType);
-    var items = await query.OrderBy(x => x.Name).ThenBy(x => x.Sku).Skip((currentPage - 1) * 24).Take(24).Select(x => new CatalogDiscoveryItem(x.Id, x.Name, x.Slug, x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, x.Category.Name, x.Category.Slug, x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault())).ToListAsync(ct);
+    var items = await query.OrderBy(x => x.Name).ThenBy(x => x.Sku).Skip((currentPage - 1) * 24).Take(24).Select(x => new CatalogDiscoveryItem(x.Id, x.Name, x.Slug, x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, x.Category.Name, x.Category.Slug, x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), x.Brand.Name)).ToListAsync(ct);
     return new CatalogDiscoveryPage(items, total, currentPage, 24, vehicleType);
     }
     // Compatibility claims require current verified data.

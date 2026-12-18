@@ -212,7 +212,7 @@ h1,h2,h3,.journey-card strong,.store-group strong,.demo-piece-content strong{fon
 .catalog-search-panel .catalog-group-filters a span{overflow-wrap:normal}
 .catalog-search-panel .catalog-filter-form{gap:10px}
 .catalog-search-panel .catalog-field-control,.catalog-search-panel .catalog-price-field select,.catalog-search-panel .catalog-filter-form button{height:44px}
-.catalog-search-panel .catalog-filter-form-real{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(150px,1fr)) auto}
+.catalog-search-panel .catalog-filter-form-real{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(130px,1fr)) auto}
 .catalog-search-panel .catalog-group-filters a small{color:var(--muted);font-variant-numeric:tabular-nums}
 .catalog-search-panel .catalog-group-filters a[aria-current=page] small{color:var(--green)}
 .catalog-search-panel .catalog-price-field select:disabled{color:var(--muted);background:#f6f7f5}

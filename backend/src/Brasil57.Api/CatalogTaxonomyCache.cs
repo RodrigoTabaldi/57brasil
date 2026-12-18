@@ -9,7 +9,7 @@ internal sealed record CategoryOption(Guid Id, string Name, string Slug, Guid? P
 internal sealed record BrandOption(Guid Id, string Name, string Slug);
 internal sealed record CatalogGroupOption(string Name, string Slug, int Count);
 internal sealed record CatalogCategoryOption(string Name, string Slug, string GroupSlug, int Count);
-internal sealed record CatalogDiscoveryItem(Guid Id, string Name, string Slug, string Group, string GroupSlug, string Category, string CategorySlug, string? ImageUrl);
+internal sealed record CatalogDiscoveryItem(Guid Id, string Name, string Slug, string Group, string GroupSlug, string Category, string CategorySlug, string? ImageUrl, string Brand);
 internal sealed record CatalogDiscoveryPage(List<CatalogDiscoveryItem> Items, int Total, int Page, int PageSize, string? VehicleTypeApplied);
 internal sealed record ProductFacetOption(string Slug, string Name, int Count);
 internal sealed record ProductFacetsResult(List<ProductFacetOption> Categories, List<ProductFacetOption> Brands);
@@ -29,7 +29,7 @@ internal sealed class CatalogTaxonomyCache(IDistributedCache cache, ILogger<Cata
     {
         var raw = $"{q?.Trim().ToLowerInvariant() ?? ""}|{group?.Trim().ToLowerInvariant() ?? ""}|{brand?.Trim().ToLowerInvariant() ?? ""}|{make?.Trim().ToLowerInvariant() ?? ""}|{page}";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
-        return $"catalog:discovery-page:v1:{hash}";
+        return $"catalog:discovery-page:v2:{hash}";
     }
 
     internal async Task<T> GetOrLoadAsync<T>(string key, Func<Task<T>> load, CancellationToken ct, TimeSpan? ttl = null)

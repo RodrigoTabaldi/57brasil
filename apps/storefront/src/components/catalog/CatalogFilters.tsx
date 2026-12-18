@@ -18,12 +18,16 @@ type Props = {
   vehicleType?: string;
   count?: number;
   catalogItems?: boolean;
+  make?: string;
+  makes?: { slug: string; name: string; count: number }[];
 };
 
-export function CatalogFilters({ facets, query, category, brand, vehicleType, count, catalogItems = false }: Props) {
+export function CatalogFilters({ facets, query, category, brand, vehicleType, count, catalogItems = false, make, makes = [] }: Props) {
   const categories = facets.categories;
   const brands = facets.brands.filter(item => item.slug !== "marca-a-confirmar");
-  const featured = featuredCategories.map(item => ({ ...item, count: categories.find(category => category.slug === item.slug)?.count }));
+  const featured = catalogItems
+    ? categories.slice(0, 5).map(item => ({ ...item, count: item.count as number | undefined }))
+    : featuredCategories.map(item => ({ ...item, count: categories.find(category => category.slug === item.slug)?.count }));
   const selected = categories.find(item => item.slug === category);
   if (selected && !featured.some(item => item.slug === selected.slug)) featured.push(selected);
   const categoryOptions = [...featured, ...categories.filter(item => !featured.some(featuredItem => featuredItem.slug === item.slug))];
@@ -32,6 +36,7 @@ export function CatalogFilters({ facets, query, category, brand, vehicleType, co
     if (query) params.set("q", query);
     if (slug) params.set("categoria", slug);
     if (brand) params.set("marca", brand);
+    if (make) params.set("montadora", make);
     if (vehicleType) params.set("tipo", vehicleType);
     return `/${params.size ? `?${params}` : ""}#catalogo`;
   }
@@ -40,6 +45,7 @@ export function CatalogFilters({ facets, query, category, brand, vehicleType, co
     if (query) params.set("q", query);
     if (category) params.set("categoria", category);
     if (brand) params.set("marca", brand);
+    if (make) params.set("montadora", make);
     if (type) params.set("tipo", type);
     return `/${params.size ? `?${params}` : ""}#catalogo`;
   }
@@ -62,13 +68,14 @@ export function CatalogFilters({ facets, query, category, brand, vehicleType, co
       <section className="catalog-filter-section" aria-label="Refinar produtos">
         <form className="catalog-filter-form catalog-filter-form-real" action="/#catalogo" method="get">
           {vehicleType && <input type="hidden" name="tipo" value={vehicleType} />}
-          <label className="catalog-search-field"><span>Nome ou código</span><span className="catalog-field-control"><Search size={19} aria-hidden="true" /><input name="q" type="search" defaultValue={query ?? ""} placeholder="Ex.: cabo de vela…" autoComplete="off" /></span></label>
-          <label className="catalog-price-field"><span>Categoria</span><select name="categoria" defaultValue={category ?? ""}><option value="">Todas as categorias</option>{categoryOptions.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
-          {!catalogItems && <label className="catalog-price-field"><span>Marca</span><select name="marca" defaultValue={brand ?? ""} disabled={brands.length === 0}><option value="">{brands.length ? "Todas as marcas" : "Marcas não cadastradas"}</option>{brands.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>}
+          <label className="catalog-search-field"><span>Nome ou código</span><span className="catalog-field-control"><Search size={19} aria-hidden="true" /><input key={query ?? ""} name="q" type="search" defaultValue={query ?? ""} placeholder="Ex.: cabo de vela…" autoComplete="off" /></span></label>
+          <label className="catalog-price-field"><span>Categoria</span><select key={category ?? ""} name="categoria" defaultValue={category ?? ""}><option value="">Todas as categorias</option>{categoryOptions.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          <label className="catalog-price-field"><span>Marca da peça</span><select key={brand ?? ""} name="marca" defaultValue={brand ?? ""} disabled={brands.length === 0}><option value="">{brands.length ? "Todas as marcas" : "Marcas não cadastradas"}</option>{brands.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          {catalogItems && <label className="catalog-price-field"><span>Montadora</span><select key={make ?? ""} name="montadora" defaultValue={make ?? ""} disabled={makes.length === 0}><option value="">Todas as montadoras</option>{makes.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>}
           <button type="submit">Ver resultados</button>
         </form>
       </section>
     </div>
-    <div className="catalog-filter-footer">{count != null && <p className="catalog-filter-count" role="status">{count} {count === 1 ? "produto encontrado" : "produtos encontrados"}</p>}{(query || category || brand || vehicleType) && <Link href="/#catalogo">Limpar filtros</Link>}</div>
+    <div className="catalog-filter-footer">{count != null && <p className="catalog-filter-count" role="status">{count} {count === 1 ? "produto encontrado" : "produtos encontrados"}</p>}{(query || category || brand || make || vehicleType) && <Link href="/#catalogo">Limpar filtros</Link>}</div>
   </div>;
 }
