@@ -35,7 +35,7 @@ services:
   storefront: &storefront
     build: ./apps/storefront
     environment:
-      API_INTERNAL_URL: http://proxy
+      API_INTERNAL_URL: http://proxy:8080
     depends_on:
       - api-1
       - api-2
@@ -118,6 +118,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infrastructure/postgres/01-replication.sh:/docker-entrypoint-initdb.d/01-replication.sh:ro
+      - ./infrastructure/postgres/provision-existing-replication.sh:/provision-existing-replication.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U brasil57 -d brasil57"]
       interval: 10s

@@ -19,6 +19,12 @@ mkdir -p /root/brasil57/backups
 backup="/root/brasil57/backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
 "${compose[@]}" exec -T db pg_dump -U brasil57 -d brasil57 | gzip > "$backup"
 test -s "$backup"
+# Existing PostgreSQL volumes do not run initdb scripts again. Never rebuild or
+# discard the primary volume to enable replication.
+if [[ "$("${compose[@]}" exec -T db psql -U brasil57 -d brasil57 -tAc "SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = 'replicator' AND rolreplication AND rolcanlogin)")" != t ]]; then
+  echo 'Replication role missing; prepare the existing primary as documented in docs/VPS-ESCALA.md.' >&2
+  exit 1
+fi
 "${compose[@]}" run --rm migrate
 "${compose[@]}" up -d --no-build
 for attempt in {1..30}; do
