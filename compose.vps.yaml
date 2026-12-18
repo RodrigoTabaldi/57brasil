@@ -6,7 +6,7 @@ services:
       dockerfile: Dockerfile.api
     entrypoint: ["dotnet", "Brasil57.Api.dll", "--migrate"]
     environment:
-      ConnectionStrings__Default: &database-url Host=db;Database=brasil57;Username=brasil57;Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD};Maximum Pool Size=20
+      ConnectionStrings__Default: Host=db;Database=brasil57;Username=brasil57;Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD};Maximum Pool Size=${DB_MIGRATION_POOL_MAX:-2}
       BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     depends_on:
@@ -50,7 +50,7 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ASPNETCORE_ENVIRONMENT: Production
       DataProtection__KeyPath: /keys
-      ConnectionStrings__Default: *database-url
+      ConnectionStrings__Default: Host=db;Database=brasil57;Username=brasil57;Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD};Maximum Pool Size=${DB_API_POOL_MAX:-20}
       Shipping__Token: ${SHIPPING_TOKEN:-}
       Shipping__OriginCep: ${SHIPPING_ORIGIN_CEP:-}
       Shipping__UserAgent: ${SHIPPING_USER_AGENT:-}

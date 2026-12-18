@@ -722,6 +722,10 @@ namespace Brasil57.Infrastructure.Migrations
 
                     b.HasIndex("Name");
 
+                    b.HasIndex("VehicleFamilies")
+                        .HasDatabaseName("IX_Products_VehicleFamilies_Gin")
+                        .HasMethod("gin");
+
                     b.HasIndex("Sku")
                         .IsUnique();
 

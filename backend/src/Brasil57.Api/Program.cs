@@ -19,6 +19,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddDbContext<StoreDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddSingleton<CatalogReplicaBackoff>();
 builder.Services.AddScoped<CatalogReadRouter>();
 var redisHost = builder.Configuration["Redis:Host"];
 if (string.IsNullOrWhiteSpace(redisHost)) builder.Services.AddDistributedMemoryCache();
@@ -105,23 +106,28 @@ app.MapGet("/health/ready", async (StoreDbContext db, CancellationToken ct) => {
 app.MapAdmin();
 app.MapCustomers(app.Configuration);
 var api = app.MapGroup("/api/v1");
-api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext db, string? q, string? group, string? brand, string? vehicleType, int? page, CancellationToken ct) => {
+api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, CatalogReadRouter router, string? q, string? group, string? brand, string? vehicleType, int? page, CancellationToken ct) => {
     if (q?.Length is > 120 || group?.Length is > 120 || brand?.Length is > 140) return Results.BadRequest();
     if (vehicleType is not (null or "carro" or "moto" or "caminhao")) return Results.BadRequest();
     var currentPage = Math.Clamp(page ?? 1, 1, 10000);
+    async Task<IResult> ReadCatalog(StoreDbContext db) {
     var query = db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5));
-    if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); query = query.Where(x => EF.Functions.ILike(x.Name, $"%{term}%") || EF.Functions.ILike(x.Sku, $"%{term}%") || EF.Functions.ILike(x.Brand.Name, $"%{term}%") || (x.ManufacturerCode != null && EF.Functions.ILike(x.ManufacturerCode, $"%{term}%"))); }
+    if (!string.IsNullOrWhiteSpace(q)) { var pattern = CatalogQueries.ContainsPattern(q); query = query.Where(x => EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Sku, pattern, "\\") || EF.Functions.ILike(x.Brand.Name, pattern, "\\") || (x.ManufacturerCode != null && EF.Functions.ILike(x.ManufacturerCode, pattern, "\\"))); }
     if (group == "suspensao-e-direcao") query = query.Where(x => x.Category.Slug == group || x.Category.Slug == "suspensao" || x.Category.Slug == "direcao" || (x.Category.Parent != null && (x.Category.Parent.Slug == group || x.Category.Parent.Slug == "suspensao" || x.Category.Parent.Slug == "direcao")));
     else if (group == "pneus-e-rodas") query = query.Where(x => x.Category.Slug == group || x.Category.Slug == "pneus" || (x.Category.Parent != null && (x.Category.Parent.Slug == group || x.Category.Parent.Slug == "pneus")));
     else if (!string.IsNullOrWhiteSpace(group)) query = query.Where(x => x.Category.Slug == group || (x.Category.Parent != null && x.Category.Parent.Slug == group));
     if (!string.IsNullOrWhiteSpace(brand)) query = query.Where(x => x.Brand.Slug == brand);
     if (vehicleType is not null) query = query.Where(x => x.CompatibilitySourceReference != null && x.CompatibilitySourceReference.Trim().Length >= 5 && x.VehicleFamilies.Contains(vehicleType));
     var total = await query.CountAsync(ct);
+    if ((currentPage - 1) * 24 >= total) return Results.Ok(new { items = Array.Empty<object>(), total, page = currentPage, pageSize = 24, vehicleTypeApplied = vehicleType });
     var items = await query.OrderBy(x => x.Sku).Skip((currentPage - 1) * 24).Take(24).Select(x => new { x.Id, x.Name, x.Slug, Group = x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, GroupSlug = x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, Category = x.Category.Name, CategorySlug = x.Category.Slug, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault() }).ToListAsync(ct);
     return Results.Ok(new { items, total, page = currentPage, pageSize = 24, vehicleTypeApplied = vehicleType });
+    }
+    // Compatibility claims require current verified data.
+    return vehicleType is null ? await router.ReadAsync(ReadCatalog, ct) : await ReadCatalog(primary);
 });
-api.MapGet("/catalog-items/groups", async (StoreDbContext db, CancellationToken ct) => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5)).GroupBy(x => new { Name = x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, Slug = x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug }).Select(x => new { x.Key.Name, x.Key.Slug, Count = x.Count() }).OrderBy(x => x.Name).ToListAsync(ct));
-api.MapGet("/catalog-items/categories", async (StoreDbContext db, CancellationToken ct) => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5) && x.Category.ParentId != null).GroupBy(x => new { x.Category.Name, x.Category.Slug, GroupSlug = x.Category.Parent!.Slug }).Select(x => new { x.Key.Name, x.Key.Slug, x.Key.GroupSlug, Count = x.Count() }).OrderBy(x => x.Name).ToListAsync(ct));
+api.MapGet("/catalog-items/groups", async (CatalogReadRouter router, CancellationToken ct) => await router.ReadAsync(async db => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5)).GroupBy(x => new { Name = x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, Slug = x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug }).Select(x => new { x.Key.Name, x.Key.Slug, Count = x.Count() }).OrderBy(x => x.Name).ToListAsync(ct), ct));
+api.MapGet("/catalog-items/categories", async (CatalogReadRouter router, CancellationToken ct) => await router.ReadAsync(async db => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5) && x.Category.ParentId != null).GroupBy(x => new { x.Category.Name, x.Category.Slug, GroupSlug = x.Category.Parent!.Slug }).Select(x => new { x.Key.Name, x.Key.Slug, x.Key.GroupSlug, Count = x.Count() }).OrderBy(x => x.Name).ToListAsync(ct), ct));
 api.MapGet("/catalog-items/{slug}", async (string slug, StoreDbContext db, CancellationToken ct) => await db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5) && x.Slug == slug).Select(x => new { x.Id, x.Name, x.Slug, Group = x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, GroupSlug = x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, Category = x.Category.Name, CategorySlug = x.Category.Slug, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), x.Sku, x.ManufacturerCode, Brand = x.Brand.Name, x.ShortDescription, x.Description }).FirstOrDefaultAsync(ct) is { } item ? Results.Ok(item) : Results.NotFound());
 api.MapPost("/products/{productId:guid}/purchase-requests", async (Guid productId, HttpContext context, ProductPurchaseRequestInput input, StoreDbContext db, CancellationToken ct) => {
     if (!SameOrigin(context)) return Results.StatusCode(403);
@@ -227,6 +233,7 @@ api.MapGet("/products", async Task<IResult> (StoreDbContext primary, string? q, 
     { var db = primary;
         var query = CatalogQueries.Filter(db, q, category, brand, vehicleType, vehicleVersion, year, minPrice, maxPrice);
         var total = await query.CountAsync(ct);
+        if ((currentPage - 1) * 24 >= total) return Results.Ok(new { items = Array.Empty<object>(), total, page = currentPage, pageSize = 24 });
         var ordered = sort switch {
             "price_asc" => query.OrderBy(x => x.Price),
             "price_desc" => query.OrderByDescending(x => x.Price),

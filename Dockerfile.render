@@ -13,7 +13,7 @@ RUN dotnet publish src/Brasil57.Api/Brasil57.Api.csproj -c Release -o /out
 
 FROM caddy:2-alpine AS caddy
 FROM node:24-bookworm-slim AS node
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 WORKDIR /app
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy

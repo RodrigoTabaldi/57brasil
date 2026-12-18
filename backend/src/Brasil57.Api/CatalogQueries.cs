@@ -10,6 +10,9 @@ internal static class CatalogQueries
         q?.Length is not > 120 && minPrice is not < 0 && maxPrice is not < 0 &&
         (minPrice is null || maxPrice is null || maxPrice >= minPrice);
 
+    internal static string ContainsPattern(string value) =>
+        $"%{value.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+
     internal static IQueryable<Product> Purchasable(StoreDbContext db) =>
         db.Products.AsNoTracking().Where(x => x.Published && !x.Inactive && x.Price > 0 && x.PriceSourceReference != null && x.PriceSourceReference.Trim().Length >= 5);
 
@@ -19,8 +22,7 @@ internal static class CatalogQueries
         var query = Purchasable(db);
         if (!string.IsNullOrWhiteSpace(q))
         {
-            var search = q.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
-            var pattern = $"%{search}%";
+            var pattern = ContainsPattern(q);
             query = query.Where(x => EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Sku, pattern, "\\") ||
                 (x.ManufacturerCode != null && EF.Functions.ILike(x.ManufacturerCode, pattern, "\\")) ||
                 (x.ShortDescription != null && EF.Functions.ILike(x.ShortDescription, pattern, "\\")) ||
