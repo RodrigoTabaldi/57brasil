@@ -10,15 +10,14 @@
 .part-type-group-links a{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:.78rem;font-weight:800;transition:border-color .2s,background-color .2s,color .2s}
 .part-type-group-links a:hover,.part-type-group-links a:focus-visible{border-color:var(--red);background:#fff6f6;color:var(--red-deep)}
 .part-type-group-links span{font-size:.71rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.part-type-card .product-card-body{display:flex;flex-direction:column;min-height:175px}
+.part-type-card .product-card-body{display:flex;flex-direction:column;min-height:110px}
 .product-card.showcase-card.part-type-card .product-art.showcase-art{position:relative;aspect-ratio:1/1;width:100%;height:auto;min-height:0;margin:0;padding:0;background:#fff;border-radius:0;border-bottom:1px solid #eef1f3;overflow:hidden}
 .product-card.showcase-card.part-type-card .product-art.showcase-art::after{display:none}
 .product-card.showcase-card.part-type-card .product-art.showcase-art img{width:100%;height:100%;object-fit:cover;padding:0;margin:0;display:block}
-.part-type-card .part-type-reference-note{font-size:.7rem;color:var(--muted);margin:4px 0 2px}
 .part-type-card .part-type-status{font-size:.76rem;color:var(--muted);margin:0 0 18px}
 .part-type-card{display:flex;flex-direction:column}
 .part-type-card-link{display:block;flex:1;color:inherit}
-.part-type-card .product-card-body{min-height:160px}
+.part-type-card .product-card-body{min-height:96px}
 .part-type-card-action{padding:0 19px 19px}
 .part-type-purchase .button{width:100%;min-height:44px}
 .part-type-purchase>p{margin:9px 0 0;color:var(--green);font-size:.78rem;line-height:1.5}

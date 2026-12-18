@@ -8,14 +8,14 @@ const sharp = require("../apps/storefront/node_modules/sharp");
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CATALOG_PATH = path.join(ROOT, "backend", "src", "Brasil57.Api", "catalog-products.json");
 const PUBLIC_DIR = path.join(ROOT, "apps", "storefront", "public");
-const OUT_DIR = path.join(PUBLIC_DIR, "products", "v2");
-const OUT_URL_PREFIX = "/products/v2";
+const OUT_DIR = path.join(PUBLIC_DIR, "products", "v3");
+const OUT_URL_PREFIX = "/products/v3";
 const LOGO_PATH = path.join(PUBLIC_DIR, "logo-57brasil-4k.png");
 
 const CANVAS = 1920;
-const PHOTO_BOX_W = 1680;
-const PHOTO_BOX_H = 1320;
-const PHOTO_TOP = 300;
+const PHOTO_BOX_W = 1760;
+const PHOTO_BOX_H = 1520;
+const PHOTO_TOP = 290;
 const LOGO_WIDTH = 520;
 const FALLBACK_SOURCE = "/products/lanterna-traseira-padrao.svg";
 
@@ -125,7 +125,6 @@ function buildOverlaySvg(makeLabel) {
   const slug = slugify(makeLabel);
   const upperMake = safeMake.toUpperCase();
   const estWidth = Math.max(680, Math.min(1060, Math.round(upperMake.length * 46 + 290)));
-  const caption = `Foto de referência · Linha: ${safeMake}`;
 
   return Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
 <svg width="${CANVAS}" height="${CANVAS}" viewBox="0 0 ${CANVAS} ${CANVAS}" xmlns="http://www.w3.org/2000/svg">
@@ -138,18 +137,12 @@ function buildOverlaySvg(makeLabel) {
   <text x="260" y="200"
         font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="28" font-weight="700"
         letter-spacing="0.08em" fill="#64748B">LINHA AUTOMOTIVA</text>
-
-  <!-- Subtle bottom caption -->
-  <line x1="76" y1="1728" x2="${CANVAS - 76}" y2="1728" stroke="#E2E8F0" stroke-width="4" />
-  <text x="${CANVAS / 2}" y="1820" text-anchor="middle"
-        font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="44" font-weight="600"
-        fill="#334155">${caption}</text>
 </svg>`);
 }
 
 function resolveRawSource(imageUrl) {
   if (!imageUrl) return FALLBACK_SOURCE;
-  const match = imageUrl.match(/^\/products\/(?:std|v2)\/(.+)--[^/]+\.webp$/i);
+  const match = imageUrl.match(/^\/products\/(?:std|v2|v3)\/(.+)--[^/]+\.webp$/i);
   if (!match) return imageUrl;
   const stem = match[1];
   for (const ext of [".jpg", ".jpeg", ".webp", ".png", ".svg"]) {

@@ -49,6 +49,17 @@ export function CatalogFilters({ facets, query, category, brand, vehicleType, co
     if (type) params.set("tipo", type);
     return `/${params.size ? `?${params}` : ""}#catalogo`;
   }
+  function makeHref(slug?: string) {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (category) params.set("categoria", category);
+    if (slug) params.set("montadora", slug);
+    if (vehicleType) params.set("tipo", vehicleType);
+    return `/${params.size ? `?${params}` : ""}#catalogo`;
+  }
+  const featuredMakes = catalogItems ? makes.slice(0, 6) : [];
+  const selectedMake = makes.find(item => item.slug === make);
+  if (catalogItems && selectedMake && !featuredMakes.some(item => item.slug === selectedMake.slug)) featuredMakes.push(selectedMake);
   return <div className="catalog-filter-area">
     <div className="catalog-search-panel">
       <h3>Personalize sua busca</h3>
@@ -58,24 +69,37 @@ export function CatalogFilters({ facets, query, category, brand, vehicleType, co
       </nav>
       {catalogItems && <p className="catalog-filter-help">Os filtros por veículo mostram apenas aplicações com fonte registrada.</p>}
       {vehicleType && <p className="catalog-filter-help">Peças relacionadas a esta família de veículo. Para confirmar compatibilidade, <Link href="/veiculo">selecione marca, modelo e ano</Link>.</p>}
-      <section className="catalog-filter-section" aria-labelledby="home-categories-title">
-        <div className="catalog-filter-section-heading"><h4 id="home-categories-title">Peças em destaque</h4></div>
-        <nav className="catalog-group-filters" aria-label="Filtrar produtos por categoria">
-          <Link href={categoryHref()} aria-current={!category ? "page" : undefined}><Grid2X2 size={19} aria-hidden="true" /><span>Todas as peças</span></Link>
-          {featured.map(item => { const Icon = categoryIcons[item.slug] ?? Cog; return <Link href={categoryHref(item.slug)} aria-current={category === item.slug ? "page" : undefined} key={item.slug}><Icon size={19} aria-hidden="true" /><span>{item.name}</span>{item.count != null && <small>{item.count}</small>}</Link>; })}
-        </nav>
-      </section>
+      {catalogItems ? (
+        <section className="catalog-filter-section" aria-labelledby="home-makes-title">
+          <div className="catalog-filter-section-heading"><h4 id="home-makes-title">Marcas em destaque</h4></div>
+          <nav className="catalog-group-filters" aria-label="Filtrar produtos por marca">
+            <Link href={makeHref()} aria-current={!make ? "page" : undefined}><Grid2X2 size={19} aria-hidden="true" /><span>Todas as marcas</span></Link>
+            {featuredMakes.map(item => <Link href={makeHref(item.slug)} aria-current={make === item.slug ? "page" : undefined} key={item.slug}><CarFront size={19} aria-hidden="true" /><span>{item.name}</span><small>{item.count}</small></Link>)}
+          </nav>
+        </section>
+      ) : (
+        <section className="catalog-filter-section" aria-labelledby="home-categories-title">
+          <div className="catalog-filter-section-heading"><h4 id="home-categories-title">Peças em destaque</h4></div>
+          <nav className="catalog-group-filters" aria-label="Filtrar produtos por categoria">
+            <Link href={categoryHref()} aria-current={!category ? "page" : undefined}><Grid2X2 size={19} aria-hidden="true" /><span>Todas as peças</span></Link>
+            {featured.map(item => { const Icon = categoryIcons[item.slug] ?? Cog; return <Link href={categoryHref(item.slug)} aria-current={category === item.slug ? "page" : undefined} key={item.slug}><Icon size={19} aria-hidden="true" /><span>{item.name}</span>{item.count != null && <small>{item.count}</small>}</Link>; })}
+          </nav>
+        </section>
+      )}
       <section className="catalog-filter-section" aria-label="Refinar produtos">
         <form className="catalog-filter-form catalog-filter-form-real" action="/#catalogo" method="get">
           {vehicleType && <input type="hidden" name="tipo" value={vehicleType} />}
-          <label className="catalog-search-field"><span>Nome ou código</span><span className="catalog-field-control"><Search size={19} aria-hidden="true" /><input key={query ?? ""} name="q" type="search" defaultValue={query ?? ""} placeholder="Ex.: cabo de vela…" autoComplete="off" /></span></label>
+          <label className="catalog-search-field"><span>Nome ou código</span><span className="catalog-field-control"><Search size={19} aria-hidden="true" /><input key={query ?? ""} name="q" type="search" defaultValue={query ?? ""} placeholder="Ex.: lanterna gol g5…" autoComplete="off" /></span></label>
           <label className="catalog-price-field"><span>Categoria</span><select key={category ?? ""} name="categoria" defaultValue={category ?? ""}><option value="">Todas as categorias</option>{categoryOptions.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
-          <label className="catalog-price-field"><span>Marca da peça</span><select key={brand ?? ""} name="marca" defaultValue={brand ?? ""} disabled={brands.length === 0}><option value="">{brands.length ? "Todas as marcas" : "Marcas não cadastradas"}</option>{brands.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
-          {catalogItems && <label className="catalog-price-field"><span>Montadora</span><select key={make ?? ""} name="montadora" defaultValue={make ?? ""} disabled={makes.length === 0}><option value="">Todas as montadoras</option>{makes.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>}
+          {catalogItems ? (
+            <label className="catalog-price-field"><span>Marca</span><select key={make ?? ""} name="montadora" defaultValue={make ?? ""} disabled={makes.length === 0}><option value="">Todas as marcas</option>{makes.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          ) : (
+            <label className="catalog-price-field"><span>Marca da peça</span><select key={brand ?? ""} name="marca" defaultValue={brand ?? ""} disabled={brands.length === 0}><option value="">{brands.length ? "Todas as marcas" : "Marcas não cadastradas"}</option>{brands.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
+          )}
           <button type="submit">Ver resultados</button>
         </form>
       </section>
     </div>
-    <div className="catalog-filter-footer">{count != null && <p className="catalog-filter-count" role="status">{count} {count === 1 ? "produto encontrado" : "produtos encontrados"}</p>}{(query || category || brand || make || vehicleType) && <Link href="/#catalogo">Limpar filtros</Link>}</div>
+    <div className="catalog-filter-footer">{count != null && <p className="catalog-filter-count" role="status">{count} {count === 1 ? "produto encontrado" : "produtos encontrados"}</p>}{(query || category || (!catalogItems && brand) || make || vehicleType) && <Link href="/#catalogo">Limpar filtros</Link>}</div>
   </div>;
 }

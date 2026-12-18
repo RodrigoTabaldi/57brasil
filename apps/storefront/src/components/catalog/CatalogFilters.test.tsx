@@ -40,11 +40,16 @@ it("restores the four original search tabs without claiming unverified vehicle f
   expect(screen.getByRole("link", { name: "Todas as peças" }).getAttribute("href")).toBe("/?tipo=moto#catalogo");
 });
 
-it("only offers supported filters for the illustrative catalog", () => {
-  render(<CatalogFilters facets={facets} catalogItems count={5} />);
-  expect(screen.getByRole("link", { name: /Freios/ }).getAttribute("href")).toBe("/?categoria=freios#catalogo");
+it("only offers automaker brand filters for the illustrative catalog", () => {
+  const makes = [
+    { slug: "chevrolet", name: "Chevrolet", count: 134 },
+    { slug: "volkswagen", name: "Volkswagen", count: 168 },
+  ];
+  render(<CatalogFilters facets={facets} makes={makes} catalogItems count={5} />);
+  expect(screen.getByRole("heading", { name: "Marcas em destaque" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /Chevrolet/ }).getAttribute("href")).toBe("/?montadora=chevrolet#catalogo");
   expect(screen.getByRole("searchbox", { name: "Nome ou código" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Moto" }).getAttribute("href")).toBe("/?tipo=moto#catalogo");
-  expect(screen.getByRole("combobox", { name: "Marca da peça" }).getAttribute("name")).toBe("marca");
-  expect(screen.getByRole("combobox", { name: "Montadora" }).getAttribute("name")).toBe("montadora");
+  expect(screen.getByRole("combobox", { name: "Marca" }).getAttribute("name")).toBe("montadora");
+  expect(screen.queryByRole("combobox", { name: "Marca da peça" })).toBeNull();
 });
