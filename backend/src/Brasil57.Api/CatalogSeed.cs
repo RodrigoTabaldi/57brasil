@@ -12,9 +12,21 @@ public static class CatalogSeed
         var path = Path.Combine(AppContext.BaseDirectory, "catalog-products.json");
         var products = JsonSerializer.Deserialize<List<InitialProduct>>(await File.ReadAllTextAsync(path), JsonSerializerOptions.Web)
             ?? throw new InvalidOperationException("Catálogo inicial inválido.");
-        var existing = await db.Products.Include(x => x.Category).ToDictionaryAsync(x => x.Sku, StringComparer.OrdinalIgnoreCase);
+        var activeSkus = products.Select(x => x.Sku).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var existing = await db.Products.Include(x => x.Category).Include(x => x.Images).ToDictionaryAsync(x => x.Sku, StringComparer.OrdinalIgnoreCase);
         var categories = await db.Categories.ToDictionaryAsync(x => x.Slug);
         var brands = await db.Brands.ToDictionaryAsync(x => x.Slug);
+
+        // Retira itens demonstrativos antigos (não publicados) que não fazem mais parte do catálogo real.
+        foreach (var stale in existing.Values)
+        {
+            if (!stale.Published && stale.Sku.StartsWith("57BR-", StringComparison.OrdinalIgnoreCase) && !activeSkus.Contains(stale.Sku))
+            {
+                stale.Inactive = true;
+                stale.CatalogVisible = false;
+            }
+        }
+
         foreach (var item in products)
         {
             var categorySlug = PartTypeSeed.Slug(item.Category);
@@ -25,31 +37,69 @@ public static class CatalogSeed
                 categories[subcategorySlug] = subcategory = new Category { Name = item.Subcategory, Slug = subcategorySlug, Parent = category };
             else if (subcategory.Parent != category && subcategory.ParentId != category.Id)
                 throw new InvalidOperationException($"Subcategoria com hierarquia conflitante: {subcategorySlug}");
-            if (existing.TryGetValue(item.Sku, out var product))
-            {
-                // Only migrate the original draft classification; preserve published or manually moved products.
-                if (!product.Published && product.CategoryId == category.Id) product.Category = subcategory;
-                continue;
-            }
             var brandSlug = PartTypeSeed.Slug(item.Brand);
             if (!brands.TryGetValue(brandSlug, out var brand))
                 brands[brandSlug] = brand = new Brand { Name = item.Brand, Slug = brandSlug };
-            var image = item.Subcategory switch {
-                "Filtro de óleo" => "filtro-de-oleo", "Filtro de ar do motor" => "filtro-de-ar", "Filtro de cabine" => "filtro-de-cabine", "Filtro de combustível" => "filtro-de-combustivel",
-                "Pastilha de freio" => "pastilha-de-freio", "Disco de freio" => "disco-de-freio", "Vela de ignição" => "vela-de-ignicao", "Bateria de partida" => "bateria", "Correia ou kit" => "correia-dentada",
-                "Amortecedor ou kit" => "amortecedor", "Terminal de direção" => "terminal-de-direcao", "Palheta limpa-vidro" => "palheta", "Pneu passeio" => "pneu",
-                _ => null
-            };
+            var vehicleMake = string.IsNullOrWhiteSpace(item.VehicleMake) ? null : item.VehicleMake.Trim();
+            var vehicleMakeSlug = vehicleMake is null ? null : PartTypeSeed.Slug(vehicleMake);
+            var imageUrl = string.IsNullOrWhiteSpace(item.ImageUrl) ? "/products/lanterna-traseira-padrao.svg" : item.ImageUrl.Trim();
+            var imageAlt = string.IsNullOrWhiteSpace(item.ImageUrl) ? $"Imagem ilustrativa de {item.Name}" : item.Name;
+
+            if (existing.TryGetValue(item.Sku, out var product))
+            {
+                if (!product.Published)
+                {
+                    product.Name = item.Name;
+                    product.ManufacturerCode = item.ManufacturerCode;
+                    product.Category = subcategory;
+                    product.Brand = brand;
+                    product.VehicleMake = vehicleMake;
+                    product.VehicleMakeSlug = vehicleMakeSlug;
+                    product.Inactive = false;
+                    product.CatalogVisible = true;
+                    var primaryImage = product.Images.OrderBy(i => i.SortOrder).FirstOrDefault();
+                    if (primaryImage is null)
+                        product.Images.Add(new ProductImage { Url = imageUrl, AltText = imageAlt, SortOrder = 0 });
+                    else
+                    {
+                        primaryImage.Url = imageUrl;
+                        primaryImage.AltText = imageAlt;
+                    }
+                }
+                continue;
+            }
+
+            var shortDesc = vehicleMake is null or "Universal"
+                ? $"{item.Subcategory} — Fabricante: {item.Brand}. Confirme aplicação e disponibilidade antes da compra."
+                : $"{item.Subcategory} para {vehicleMake} — Fabricante: {item.Brand}. Confirme aplicação e disponibilidade antes da compra.";
+            var description = $"{item.Name}. Código de referência: {item.ManufacturerCode}. Fabricante: {item.Brand}. Unidade: {item.Unit}. Fonte de cadastro: Carrolândia Dist. de Peças Ltda (07/12/2026). Preço e disponibilidade sob consulta.";
+
             db.Products.Add(new Product { Name = item.Name, Slug = item.Sku.ToLowerInvariant(), Sku = item.Sku,
-                ManufacturerCode = item.ManufacturerCode, Category = subcategory, Brand = brand, Price = item.ReferencePrice,
-                Published = false, CatalogVisible = true, ShortDescription = "Consulte a aplicação no catálogo do fabricante antes da compra.",
-                Description = $"{item.Subcategory}. Unidade: {item.Unit}. Consulte o fabricante para confirmar a aplicação.",
-                Inventory = new InventoryItem { OnHand = 0 }, Images = [new ProductImage { Url = image is null ? "/catalog-oil.svg" : $"/demo-products/{image}.png", AltText = $"Imagem ilustrativa de {item.Subcategory}" }] });
+                ManufacturerCode = item.ManufacturerCode, Category = subcategory, Brand = brand,
+                VehicleMake = vehicleMake, VehicleMakeSlug = vehicleMakeSlug,
+                Price = item.ReferencePrice,
+                Published = false, CatalogVisible = true, ShortDescription = shortDesc,
+                Description = description,
+                Inventory = new InventoryItem { OnHand = 0 },
+                Images = [new ProductImage { Url = imageUrl, AltText = imageAlt, SortOrder = 0 }] });
         }
         await db.SaveChangesAsync();
     }
 
-    private sealed record InitialProduct(string Sku, string Category, string Subcategory, string Brand, string ManufacturerCode, string Name, decimal ReferencePrice, string Unit);
+    private sealed record InitialProduct(
+        string Sku,
+        string Category,
+        string Subcategory,
+        string Brand,
+        string ManufacturerCode,
+        string Name,
+        decimal ReferencePrice,
+        string Unit,
+        string? VehicleMake = null,
+        string? VehicleModel = null,
+        string? ImageGroup = null,
+        string? RawDescription = null,
+        string? ImageUrl = null);
     private static readonly (string Name, string Slug)[] Departments =
     [
         ("Carros", "carros"), ("Caminhonetes e SUVs", "caminhonetes-e-suvs"),

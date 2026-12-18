@@ -60,6 +60,8 @@ public sealed class Product
     public bool Published { get; set; }
     public bool Inactive { get; set; }
     public bool CatalogVisible { get; set; }
+    public string? VehicleMake { get; set; }
+    public string? VehicleMakeSlug { get; set; }
     public string[] VehicleFamilies { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public InventoryItem Inventory { get; set; } = null!;

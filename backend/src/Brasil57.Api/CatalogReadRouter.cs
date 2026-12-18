@@ -9,17 +9,24 @@ internal sealed class CatalogReplicaBackoff
 {
     private long _retryAfter;
     private long _healthyUntil;
+    private int _consecutiveFailures;
     private string? _cachedConnection;
     private DbContextOptions<StoreDbContext>? _cachedOptions;
     private readonly object _optionsLock = new();
 
     internal bool CanAttempt() => Environment.TickCount64 >= Interlocked.Read(ref _retryAfter);
     internal bool IsRecentlyHealthy() => Environment.TickCount64 < Interlocked.Read(ref _healthyUntil);
-    internal void MarkHealthy() => Interlocked.Exchange(ref _healthyUntil, Environment.TickCount64 + 2000);
+    internal void MarkHealthy()
+    {
+        Interlocked.Exchange(ref _consecutiveFailures, 0);
+        Interlocked.Exchange(ref _healthyUntil, Environment.TickCount64 + 5000);
+    }
     internal void MarkUnavailable()
     {
         Interlocked.Exchange(ref _healthyUntil, 0);
-        Interlocked.Exchange(ref _retryAfter, Environment.TickCount64 + 5000);
+        var failures = Interlocked.Increment(ref _consecutiveFailures);
+        var delayMs = failures switch { 1 => 5000L, 2 => 15000L, 3 => 30000L, _ => 60000L };
+        Interlocked.Exchange(ref _retryAfter, Environment.TickCount64 + delayMs);
     }
 
     internal DbContextOptions<StoreDbContext> GetOptions(string connectionString)

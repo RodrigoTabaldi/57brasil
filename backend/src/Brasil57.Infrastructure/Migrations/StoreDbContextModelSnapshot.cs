@@ -706,6 +706,14 @@ namespace Brasil57.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<string>("VehicleMake")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("VehicleMakeSlug")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<decimal?>("WeightKg")
                         .HasPrecision(9, 3)
                         .HasColumnType("numeric(9,3)");
@@ -725,6 +733,8 @@ namespace Brasil57.Infrastructure.Migrations
                     b.HasIndex("VehicleFamilies")
                         .HasDatabaseName("IX_Products_VehicleFamilies_Gin")
                         .HasMethod("gin");
+
+                    b.HasIndex("VehicleMakeSlug");
 
                     b.HasIndex("Sku")
                         .IsUnique();

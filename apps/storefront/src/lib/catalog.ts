@@ -2,7 +2,7 @@ export type ProductSummary = { id: string; name: string; slug: string; sku: stri
 export type ProductDetail = ProductSummary & { manufacturerCode: string | null; shortDescription: string | null; description: string | null; brandSlug: string; categorySlug: string; weightKg: number | null; heightCm: number | null; widthCm: number | null; lengthCm: number | null; images: { id: string; url: string; altText: string }[] };
 export type ProductPage = { items: ProductSummary[]; total: number; page: number; pageSize: number };
 export type ProductFacets = { categories: { slug: string; name: string; count: number }[]; brands: { slug: string; name: string; count: number }[] };
-export type PartType = { id: string; name: string; slug: string; group: string; groupSlug: string; imageUrl: string | null; sku?: string; manufacturerCode?: string; brand?: string; description?: string; shortDescription?: string };
+export type PartType = { id: string; name: string; slug: string; group: string; groupSlug: string; imageUrl: string | null; sku?: string; manufacturerCode?: string; brand?: string; vehicleMake?: string | null; vehicleMakeSlug?: string | null; description?: string; shortDescription?: string };
 export type PartTypePage = { items: PartType[]; total: number; page: number; pageSize: number; vehicleTypeApplied?: string | null };
 export type PartTypeGroup = { name: string; slug: string; count: number };
 export type CatalogCategory = PartTypeGroup & { groupSlug: string };
@@ -12,12 +12,19 @@ export function catalogItemImage(item: PartType): string | null {
     : item.imageUrl;
 }
 const baseUrl = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:5250";
-const TAXONOMY_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 10_000;
+const TAXONOMY_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 60_000;
+const FACETS_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 15_000;
 type CacheEntry<T> = { value: T; expiresAt: number };
 let groupsCache: CacheEntry<PartTypeGroup[]> | null = null;
 let groupsInFlight: Promise<PartTypeGroup[]> | null = null;
 let categoriesCache: CacheEntry<CatalogCategory[]> | null = null;
 let categoriesInFlight: Promise<CatalogCategory[]> | null = null;
+let brandsCache: CacheEntry<PartTypeGroup[]> | null = null;
+let brandsInFlight: Promise<PartTypeGroup[]> | null = null;
+let makesCache: CacheEntry<PartTypeGroup[]> | null = null;
+let makesInFlight: Promise<PartTypeGroup[]> | null = null;
+let facetsCache: CacheEntry<ProductFacets> | null = null;
+let facetsInFlight: Promise<ProductFacets> | null = null;
 
 export async function getPartTypes(params: URLSearchParams): Promise<PartTypePage> {
   const response = await fetch(`${baseUrl}/api/v1/catalog-items?${params}`, { cache: "no-store" });
@@ -57,6 +64,36 @@ export async function getCatalogCategories(): Promise<CatalogCategory[]> {
   }
   return categoriesInFlight;
 }
+export async function getCatalogBrands(): Promise<PartTypeGroup[]> {
+  const now = Date.now();
+  if (brandsCache && brandsCache.expiresAt > now) return brandsCache.value;
+  if (!brandsInFlight) {
+    brandsInFlight = fetch(`${baseUrl}/api/v1/catalog-items/brands`, { cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Não foi possível carregar os fabricantes.");
+        const data = await response.json() as PartTypeGroup[];
+        brandsCache = { value: data, expiresAt: Date.now() + TAXONOMY_TTL_MS };
+        return data;
+      })
+      .finally(() => { brandsInFlight = null; });
+  }
+  return brandsInFlight;
+}
+export async function getCatalogMakes(): Promise<PartTypeGroup[]> {
+  const now = Date.now();
+  if (makesCache && makesCache.expiresAt > now) return makesCache.value;
+  if (!makesInFlight) {
+    makesInFlight = fetch(`${baseUrl}/api/v1/catalog-items/makes`, { cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Não foi possível carregar as montadoras.");
+        const data = await response.json() as PartTypeGroup[];
+        makesCache = { value: data, expiresAt: Date.now() + TAXONOMY_TTL_MS };
+        return data;
+      })
+      .finally(() => { makesInFlight = null; });
+  }
+  return makesInFlight;
+}
 export async function getPartType(slug: string): Promise<PartType | null> {
   const response = await fetch(`${baseUrl}/api/v1/catalog-items/${encodeURIComponent(slug)}`, { cache: "no-store" });
   if (response.status === 404) return null;
@@ -69,6 +106,21 @@ export async function getProducts(params: URLSearchParams): Promise<ProductPage>
   return response.json() as Promise<ProductPage>;
 }
 export async function getProductFacets(params = new URLSearchParams()): Promise<ProductFacets> {
+  if (params.size === 0 && FACETS_TTL_MS > 0) {
+    const now = Date.now();
+    if (facetsCache && facetsCache.expiresAt > now) return facetsCache.value;
+    if (!facetsInFlight) {
+      facetsInFlight = fetch(`${baseUrl}/api/v1/products/facets`, { cache: "no-store" })
+        .then(async response => {
+          if (!response.ok) throw new Error("Não foi possível carregar os filtros.");
+          const data = await response.json() as ProductFacets;
+          facetsCache = { value: data, expiresAt: Date.now() + FACETS_TTL_MS };
+          return data;
+        })
+        .finally(() => { facetsInFlight = null; });
+    }
+    return facetsInFlight;
+  }
   const response = await fetch(`${baseUrl}/api/v1/products/facets?${params}`, { cache: "no-store" });
   if (!response.ok) throw new Error("Não foi possível carregar os filtros.");
   return response.json() as Promise<ProductFacets>;

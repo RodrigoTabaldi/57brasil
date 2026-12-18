@@ -106,19 +106,25 @@ public sealed class CatalogFiltersTests
             await CatalogSeed.EnsureDepartmentsAsync(db);
             await CatalogSeed.EnsureProductsAsync(db);
             await CatalogSeed.EnsureProductsAsync(db);
-            var product = await db.Products.Include(x => x.Category).ThenInclude(x => x.Parent).SingleAsync(x => x.Sku == "57BR-0010");
-            Assert.Equal("filtros-filtro-de-oleo", product.Category.Slug);
-            Assert.Equal("filtros", product.Category.Parent!.Slug);
+            var product = await db.Products.Include(x => x.Category).ThenInclude(x => x.Parent).Include(x => x.Brand).SingleAsync(x => x.Sku == "57BR-011064");
+            Assert.Equal("iluminacao-lanterna-traseira", product.Category.Slug);
+            Assert.Equal("iluminacao", product.Category.Parent!.Slug);
+            Assert.Equal("chevrolet", product.VehicleMakeSlug);
+            Assert.Equal("importado", product.Brand.Slug);
         }
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
             builder.UseSetting("ConnectionStrings:Default", connection);
             builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-seed-{Guid.NewGuid():N}"));
         });
         using var client = factory.CreateClient();
-        var parent = await client.GetFromJsonAsync<ProductPage>("/api/v1/catalog-items?group=filtros");
-        var child = await client.GetFromJsonAsync<ProductPage>("/api/v1/catalog-items?group=filtros-filtro-de-oleo");
-        Assert.True(parent!.Total >= 33);
-        Assert.Equal(9, child!.Total);
+        var parent = await client.GetFromJsonAsync<ProductPage>("/api/v1/catalog-items?group=iluminacao");
+        var child = await client.GetFromJsonAsync<ProductPage>("/api/v1/catalog-items?group=iluminacao-lanterna-traseira");
+        var byMake = await client.GetFromJsonAsync<ProductPage>("/api/v1/catalog-items?make=volkswagen");
+        var byBrand = await client.GetFromJsonAsync<ProductPage>("/api/v1/catalog-items?brand=arteb");
+        Assert.True(parent!.Total >= 618);
+        Assert.Equal(618, child!.Total);
+        Assert.Equal(168, byMake!.Total);
+        Assert.Equal(52, byBrand!.Total);
     }
 
     [Fact]

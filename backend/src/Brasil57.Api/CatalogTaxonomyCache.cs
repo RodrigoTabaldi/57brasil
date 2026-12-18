@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -21,12 +20,14 @@ internal sealed class CatalogTaxonomyCache(IDistributedCache cache, ILogger<Cata
     internal const string BrandsKey = "catalog:brands:v1";
     internal const string DiscoveryGroupsKey = "catalog:discovery-groups:v1";
     internal const string DiscoveryCategoriesKey = "catalog:discovery-categories:v1";
+    internal const string DiscoveryBrandsKey = "catalog:discovery-brands:v1";
+    internal const string DiscoveryMakesKey = "catalog:discovery-makes:v1";
     private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> InFlightLocks = new(StringComparer.Ordinal);
+    private static readonly SemaphoreSlim[] LockStripes = Enumerable.Range(0, 256).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 
-    internal static string DiscoveryPageKey(string? q, string? group, string? brand, int page)
+    internal static string DiscoveryPageKey(string? q, string? group, string? brand, string? make, int page)
     {
-        var raw = $"{q?.Trim().ToLowerInvariant() ?? ""}|{group?.Trim().ToLowerInvariant() ?? ""}|{brand?.Trim().ToLowerInvariant() ?? ""}|{page}";
+        var raw = $"{q?.Trim().ToLowerInvariant() ?? ""}|{group?.Trim().ToLowerInvariant() ?? ""}|{brand?.Trim().ToLowerInvariant() ?? ""}|{make?.Trim().ToLowerInvariant() ?? ""}|{page}";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
         return $"catalog:discovery-page:v1:{hash}";
     }
@@ -35,7 +36,8 @@ internal sealed class CatalogTaxonomyCache(IDistributedCache cache, ILogger<Cata
     {
         var (hit, cached, cacheAvailable) = await TryReadAsync<T>(key, ct);
         if (hit) return cached!;
-        var gate = InFlightLocks.GetOrAdd(key, static _ => new SemaphoreSlim(1, 1));
+        var stripe = (uint)StringComparer.Ordinal.GetHashCode(key) % (uint)LockStripes.Length;
+        var gate = LockStripes[stripe];
         await gate.WaitAsync(ct);
         try
         {

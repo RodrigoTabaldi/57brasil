@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Lanterna traseira automotiva">
+  <rect width="800" height="600" fill="#f4f6f8"/>
+  <rect x="40" y="40" width="720" height="520" rx="28" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <g transform="translate(185, 165)">
+    <path d="M40 35 C40 16 56 4 78 4 L352 4 C394 4 426 36 426 78 L426 172 C426 214 394 246 352 246 L94 246 C52 246 24 214 28 172 Z" fill="#1e293b"/>
+    <path d="M56 26 L346 26 C378 26 402 50 402 82 L402 126 L48 126 Z" fill="#dc2626"/>
+    <path d="M48 134 L250 134 L250 224 L94 224 C66 224 46 202 48 174 Z" fill="#991b1b"/>
+    <path d="M260 134 L402 134 L402 170 C402 200 378 224 348 224 L260 224 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+    <rect x="76" y="48" width="290" height="22" rx="11" fill="#fca5a5" opacity="0.45"/>
+    <rect x="76" y="84" width="220" height="16" rx="8" fill="#fecaca" opacity="0.35"/>
+  </g>
+  <text x="400" y="480" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="600" fill="#475569">Lanterna Traseira — Imagem em atualização</text>
+</svg>
