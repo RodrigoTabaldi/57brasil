@@ -27,6 +27,9 @@ if [[ "$("${compose[@]}" exec -T db psql -U brasil57 -d brasil57 -tAc "SELECT EX
 fi
 "${compose[@]}" run --rm migrate
 "${compose[@]}" up -d --no-build
+# A bind-mounted Caddyfile can keep its previous inode after git checkout.
+# Recreate the proxy so it loads the configuration from the deployed commit.
+"${compose[@]}" up -d --no-deps --force-recreate proxy
 for attempt in {1..30}; do
   if curl -fsS --max-time 5 https://57brasil.com.br/health/ready >/dev/null && curl -fsS --max-time 5 https://57brasil.com.br/ >/dev/null; then
     echo "Deployment healthy: $sha"
