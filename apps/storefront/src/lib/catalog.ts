@@ -12,6 +12,13 @@ export function catalogItemImage(item: PartType): string | null {
     : item.imageUrl;
 }
 const baseUrl = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:5250";
+const TAXONOMY_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 10_000;
+type CacheEntry<T> = { value: T; expiresAt: number };
+let groupsCache: CacheEntry<PartTypeGroup[]> | null = null;
+let groupsInFlight: Promise<PartTypeGroup[]> | null = null;
+let categoriesCache: CacheEntry<CatalogCategory[]> | null = null;
+let categoriesInFlight: Promise<CatalogCategory[]> | null = null;
+
 export async function getPartTypes(params: URLSearchParams): Promise<PartTypePage> {
   const response = await fetch(`${baseUrl}/api/v1/catalog-items?${params}`, { cache: "no-store" });
   if (!response.ok) throw new Error("Não foi possível carregar os tipos de peças.");
@@ -21,14 +28,34 @@ export async function getPartTypes(params: URLSearchParams): Promise<PartTypePag
   return result;
 }
 export async function getPartTypeGroups(): Promise<PartTypeGroup[]> {
-  const response = await fetch(`${baseUrl}/api/v1/catalog-items/groups`, { cache: "no-store" });
-  if (!response.ok) throw new Error("Não foi possível carregar os grupos de peças.");
-  return response.json() as Promise<PartTypeGroup[]>;
+  const now = Date.now();
+  if (groupsCache && groupsCache.expiresAt > now) return groupsCache.value;
+  if (!groupsInFlight) {
+    groupsInFlight = fetch(`${baseUrl}/api/v1/catalog-items/groups`, { cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Não foi possível carregar os grupos de peças.");
+        const data = await response.json() as PartTypeGroup[];
+        groupsCache = { value: data, expiresAt: Date.now() + TAXONOMY_TTL_MS };
+        return data;
+      })
+      .finally(() => { groupsInFlight = null; });
+  }
+  return groupsInFlight;
 }
 export async function getCatalogCategories(): Promise<CatalogCategory[]> {
-  const response = await fetch(`${baseUrl}/api/v1/catalog-items/categories`, { cache: "no-store" });
-  if (!response.ok) throw new Error("Não foi possível carregar as categorias de peças.");
-  return response.json() as Promise<CatalogCategory[]>;
+  const now = Date.now();
+  if (categoriesCache && categoriesCache.expiresAt > now) return categoriesCache.value;
+  if (!categoriesInFlight) {
+    categoriesInFlight = fetch(`${baseUrl}/api/v1/catalog-items/categories`, { cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Não foi possível carregar as categorias de peças.");
+        const data = await response.json() as CatalogCategory[];
+        categoriesCache = { value: data, expiresAt: Date.now() + TAXONOMY_TTL_MS };
+        return data;
+      })
+      .finally(() => { categoriesInFlight = null; });
+  }
+  return categoriesInFlight;
 }
 export async function getPartType(slug: string): Promise<PartType | null> {
   const response = await fetch(`${baseUrl}/api/v1/catalog-items/${encodeURIComponent(slug)}`, { cache: "no-store" });

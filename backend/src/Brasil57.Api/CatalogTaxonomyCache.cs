@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Distributed;
 
@@ -7,6 +10,10 @@ internal sealed record CategoryOption(Guid Id, string Name, string Slug, Guid? P
 internal sealed record BrandOption(Guid Id, string Name, string Slug);
 internal sealed record CatalogGroupOption(string Name, string Slug, int Count);
 internal sealed record CatalogCategoryOption(string Name, string Slug, string GroupSlug, int Count);
+internal sealed record CatalogDiscoveryItem(Guid Id, string Name, string Slug, string Group, string GroupSlug, string Category, string CategorySlug, string? ImageUrl);
+internal sealed record CatalogDiscoveryPage(List<CatalogDiscoveryItem> Items, int Total, int Page, int PageSize, string? VehicleTypeApplied);
+internal sealed record ProductFacetOption(string Slug, string Name, int Count);
+internal sealed record ProductFacetsResult(List<ProductFacetOption> Categories, List<ProductFacetOption> Brands);
 
 internal sealed class CatalogTaxonomyCache(IDistributedCache cache, ILogger<CatalogTaxonomyCache> logger)
 {
@@ -15,35 +22,64 @@ internal sealed class CatalogTaxonomyCache(IDistributedCache cache, ILogger<Cata
     internal const string DiscoveryGroupsKey = "catalog:discovery-groups:v1";
     internal const string DiscoveryCategoriesKey = "catalog:discovery-categories:v1";
     private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> InFlightLocks = new(StringComparer.Ordinal);
+
+    internal static string DiscoveryPageKey(string? q, string? group, string? brand, int page)
+    {
+        var raw = $"{q?.Trim().ToLowerInvariant() ?? ""}|{group?.Trim().ToLowerInvariant() ?? ""}|{brand?.Trim().ToLowerInvariant() ?? ""}|{page}";
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
+        return $"catalog:discovery-page:v1:{hash}";
+    }
 
     internal async Task<T> GetOrLoadAsync<T>(string key, Func<Task<T>> load, CancellationToken ct, TimeSpan? ttl = null)
     {
-        var cacheAvailable = true;
+        var (hit, cached, cacheAvailable) = await TryReadAsync<T>(key, ct);
+        if (hit) return cached!;
+        var gate = InFlightLocks.GetOrAdd(key, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (cacheAvailable)
+            {
+                var (reHit, reCached, reAvailable) = await TryReadAsync<T>(key, ct);
+                if (reHit) return reCached!;
+                cacheAvailable = reAvailable;
+            }
+            var loaded = await load();
+            if (!cacheAvailable) return loaded;
+            try
+            {
+                await cache.SetAsync(key, JsonSerializer.SerializeToUtf8Bytes(loaded), new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl ?? Ttl }, ct);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogWarning(exception, "Não foi possível preencher cache de catálogo.");
+            }
+            return loaded;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<(bool Hit, T? Value, bool Available)> TryReadAsync<T>(string key, CancellationToken ct)
+    {
         try
         {
             var bytes = await cache.GetAsync(key, ct);
             if (bytes is not null)
             {
                 var value = JsonSerializer.Deserialize<T>(bytes);
-                if (value is not null) return value;
+                if (value is not null) return (true, value, true);
             }
+            return (false, default, true);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            cacheAvailable = false;
             logger.LogWarning(exception, "Cache de catálogo indisponível; consultando PostgreSQL.");
+            return (false, default, false);
         }
-        var loaded = await load();
-        if (!cacheAvailable) return loaded;
-        try
-        {
-            await cache.SetAsync(key, JsonSerializer.SerializeToUtf8Bytes(loaded), new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl ?? Ttl }, ct);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogWarning(exception, "Não foi possível preencher cache de catálogo.");
-        }
-        return loaded;
     }
 
     internal async Task InvalidateAsync(string key, CancellationToken ct)
