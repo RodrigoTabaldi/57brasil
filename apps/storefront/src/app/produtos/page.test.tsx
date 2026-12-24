@@ -69,7 +69,7 @@ it("exposes published product facets and preserves filters in product pagination
   catalogMocks.getProducts.mockResolvedValue({ items: [{ id: "p1", name: "Pastilha" }], total: 30, page: 1, pageSize: 24 });
   render(await ProductsPage({ searchParams: Promise.resolve({ q: "pastilha", categoria: "freios", marca: "marca-real" }) }));
   expect(screen.getByRole("option", { name: "Freios (30)" })).toBeTruthy();
-  expect(screen.queryByRole("combobox", { name: "Fabricante / marca da peça" })).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Marca da peça" })).toHaveProperty("value", "marca-real");
   const query = catalogMocks.getProducts.mock.calls[0][0] as URLSearchParams;
   expect(query.get("category")).toBe("freios");
   expect(query.get("brand")).toBe("marca-real");
@@ -82,8 +82,8 @@ it("exposes vehicle make and manufacturer brand filters for catalog items", asyn
   catalogMocks.getCatalogBrands.mockResolvedValue([{ slug: "arteb", name: "Arteb", count: 52 }]);
   catalogMocks.getPartTypes.mockResolvedValue({ items: [{ id: "1", name: "Lanterna Traseira Volkswagen Gol G5" }], total: 30, page: 1, pageSize: 24 });
   render(await ProductsPage({ searchParams: Promise.resolve({ montadora: "volkswagen", marca: "arteb" }) }));
-  expect(screen.getByRole("combobox", { name: "Marca" })).toHaveProperty("value", "volkswagen");
-  expect(screen.queryByRole("combobox", { name: "Fabricante / marca da peça" })).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Montadora" })).toHaveProperty("value", "volkswagen");
+  expect(screen.getByRole("combobox", { name: "Marca da peça" })).toHaveProperty("value", "arteb");
   const query = catalogMocks.getPartTypes.mock.calls[0][0] as URLSearchParams;
   expect(query.get("make")).toBe("volkswagen");
   expect(query.get("brand")).toBe("arteb");

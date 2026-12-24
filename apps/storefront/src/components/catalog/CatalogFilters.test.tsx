@@ -21,23 +21,11 @@ it("restores real catalog filters and preserves the search when changing categor
   expect(screen.getByRole("combobox", { name: "Marca da peça" }).getAttribute("name")).toBe("marca");
   expect(screen.getByRole("link", { name: /Freios/ }).getAttribute("href")).toBe("/?q=cabo&categoria=freios&marca=bosch#catalogo");
   expect(screen.getByRole("link", { name: /Ignição/ }).getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("link", { name: "Carro" }).getAttribute("href")).toBe("/?q=cabo&categoria=ignicao&marca=bosch&tipo=carro#catalogo");
 });
 
 it("disables the brand filter when no real brands are registered", () => {
   render(<CatalogFilters facets={{ categories: facets.categories, brands: [] }} count={30} />);
   expect(screen.getByRole("combobox", { name: "Marca da peça" }).hasAttribute("disabled")).toBe(true);
-});
-
-it("restores the four original search tabs without claiming unverified vehicle fitment", () => {
-  render(<CatalogFilters facets={facets} vehicleType="moto" count={0} />);
-  expect(screen.getByRole("link", { name: "Carro" }).getAttribute("href")).toBe("/?tipo=carro#catalogo");
-  expect(screen.getByRole("link", { name: "Moto" }).getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("link", { name: "Caminhão" }).getAttribute("href")).toBe("/?tipo=caminhao#catalogo");
-  expect(screen.getByRole("link", { name: /selecione marca, modelo e ano/i }).getAttribute("href")).toBe("/veiculo");
-  expect(screen.getByRole("heading", { name: "Peças em destaque" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: /Freios/ }).getAttribute("href")).toBe("/?categoria=freios&tipo=moto#catalogo");
-  expect(screen.getByRole("link", { name: "Todas as peças" }).getAttribute("href")).toBe("/?tipo=moto#catalogo");
 });
 
 it("only offers automaker brand filters for the illustrative catalog", () => {
@@ -46,14 +34,16 @@ it("only offers automaker brand filters for the illustrative catalog", () => {
     { slug: "volkswagen", name: "Volkswagen", count: 168 },
   ];
   render(<CatalogFilters facets={facets} makes={makes} catalogItems count={5} />);
-  expect(screen.getByRole("heading", { name: "Peças mais procuradas" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: /Lanterna e iluminação/ }).getAttribute("href")).toBe("/?categoria=iluminacao#catalogo");
-  expect(screen.getByRole("link", { name: /Freios/ }).getAttribute("href")).toBe("/?categoria=freios#catalogo");
-  expect(screen.getByRole("heading", { name: "Marcas em destaque" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: /Chevrolet/ }).getAttribute("href")).toBe("/?montadora=chevrolet#catalogo");
+  expect(screen.queryByRole("heading", { name: "O que você procura?" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "Filtrar produtos por montadora" })).toBeNull();
   expect(screen.getByRole("searchbox", { name: "Nome ou código" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Moto" }).getAttribute("href")).toBe("/?tipo=moto#catalogo");
   expect(screen.getByRole("combobox", { name: "Tipo de peça" }).getAttribute("name")).toBe("categoria");
-  expect(screen.getByRole("combobox", { name: "Marca" }).getAttribute("name")).toBe("montadora");
-  expect(screen.queryByRole("combobox", { name: "Marca da peça" })).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Montadora" }).getAttribute("name")).toBe("montadora");
+  expect(screen.getByRole("combobox", { name: "Marca da peça" }).getAttribute("name")).toBe("marca");
+});
+
+it("keeps the selected part brand and automaker in the form", () => {
+  render(<CatalogFilters facets={facets} catalogItems brand="bosch" make="fiat" query="cabo" makes={[{ slug: "fiat", name: "Fiat", count: 3 }]} />);
+  expect(screen.getByRole("combobox", { name: "Montadora" })).toHaveProperty("value", "fiat");
+  expect(screen.getByRole("combobox", { name: "Marca da peça" })).toHaveProperty("value", "bosch");
 });
