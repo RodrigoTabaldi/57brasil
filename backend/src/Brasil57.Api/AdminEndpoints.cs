@@ -7,6 +7,11 @@ using System.Security.Claims;
 using System.Text.Json;
 
 namespace Brasil57.Api;
+public sealed record AdminOwner(string Email)
+{
+    public bool Matches(string? email) => string.Equals(Email, email, StringComparison.OrdinalIgnoreCase);
+}
+
 public static partial class AdminEndpoints
 {
     public static void MapAdmin(this IEndpointRouteBuilder app)
@@ -14,12 +19,17 @@ public static partial class AdminEndpoints
         var environment = app.ServiceProvider.GetRequiredService<IHostEnvironment>();
         var configuration = app.ServiceProvider.GetRequiredService<IConfiguration>();
         var localAdminWithoutMfa = environment.IsDevelopment() && configuration.GetValue<bool>("Admin:LocalWithoutMfa");
-        var admin = app.MapGroup("/api/v1/admin");
-        admin.MapGet("/identity", () => Results.NoContent()).RequireAuthorization(policy => policy.RequireRole("Administrator"));
+        var owner = app.ServiceProvider.GetRequiredService<AdminOwner>();
+        var admin = app.MapGroup("/api/v1/admin").RequireAuthorization(policy => policy
+            .RequireAuthenticatedUser()
+            .RequireRole("Administrator")
+            .RequireAssertion(ctx => owner.Matches(ctx.User.FindFirstValue(ClaimTypes.Email))));
+        admin.MapGet("/identity", () => Results.NoContent());
         admin.MapPost("/session", async (HttpContext context, AdminLogin input, UserManager<StoreUser> users, SignInManager<StoreUser> signIn) => {
             if (!SameOrigin(context)) return Results.StatusCode(403);
             if (string.IsNullOrWhiteSpace(input.Email) || string.IsNullOrWhiteSpace(input.Password)) return Results.BadRequest();
-            var user = await users.FindByEmailAsync(input.Email.Trim());
+            if (!owner.Matches(input.Email.Trim())) return Results.Unauthorized();
+            var user = await users.FindByEmailAsync(owner.Email);
             if (user is null || !await users.IsInRoleAsync(user, "Administrator")) return Results.Unauthorized();
             var result = await signIn.CheckPasswordSignInAsync(user, input.Password, true);
             if (!result.Succeeded) return Results.Unauthorized();
@@ -38,7 +48,7 @@ public static partial class AdminEndpoints
             await users.ResetAccessFailedCountAsync(user);
             await signIn.SignInWithClaimsAsync(user, false, [new Claim("admin_mfa", "true")]);
             return Results.NoContent();
-        }).RequireRateLimiting("account");
+        }).AllowAnonymous().RequireRateLimiting("account");
         var setup = admin.MapGroup("/mfa").RequireAuthorization(policy => policy.RequireRole("Administrator").RequireClaim("admin_setup", "true"));
         setup.MapGet("/setup", async (HttpContext context, UserManager<StoreUser> users) => {
             var user = await users.GetUserAsync(context.User);

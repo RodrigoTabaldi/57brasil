@@ -67,6 +67,8 @@ public static class CustomerEndpoints
             var email = input.Email?.Trim().ToLowerInvariant(); var phone = PhoneDigits(input.Phone); var cpf = Digits(input.Cpf);
             if (string.IsNullOrWhiteSpace(input.FullName) || input.FullName.Trim().Length is < 2 or > 160 || string.IsNullOrWhiteSpace(email) || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email) || phone.Length is < 10 or > 11 || (cpf.Length > 0 && !ValidCpf(cpf)) || input.Password != input.ConfirmPassword)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["form"] = ["Confira nome, e-mail, telefone, CPF e confirmação da senha."] });
+            if (c.RequestServices.GetRequiredService<AdminOwner>().Matches(email))
+                return Results.Conflict(new { message = "E-mail ou CPF já cadastrado." });
             var user = new StoreUser { UserName = email, Email = email, FullName = input.FullName!.Trim(), PhoneNumber = phone, Cpf = cpf.Length == 0 ? null : cpf };
             try { var result = await users.CreateAsync(user, input.Password ?? ""); if (!result.Succeeded) return Results.ValidationProblem(new Dictionary<string, string[]> { ["form"] = [result.Errors.Any(x => x.Code.Contains("Password")) ? "A senha deve ter 12 caracteres, maiúscula, minúscula, número e símbolo." : "E-mail ou CPF já cadastrado."] }); }
             catch (DbUpdateException) { return Results.Conflict(new { message = "E-mail ou CPF já cadastrado." }); }

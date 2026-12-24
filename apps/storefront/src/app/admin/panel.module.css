@@ -1,0 +1,443 @@
+﻿body:has(.panel, .login)
+  :global(:is(.site-header, .site-footer, .topbar, .back-navigation)) {
+  display: none;
+}
+.panel,
+.login {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  background: #f5f6f8;
+  color: #202632;
+  font:
+    14px/1.5 Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.login {
+  background: white;
+  grid-template-columns: 1fr 1fr;
+}
+.cover {
+  background:
+    linear-gradient(0deg, #111821f5, transparent 90%),
+    url(/hero-fleet.png) center/cover;
+  display: flex;
+  align-items: end;
+  padding: 10%;
+  color: white;
+}
+.cover span {
+  font-weight: bold;
+  letter-spacing: 0.16em;
+  font-size: 12px;
+}
+.cover h1 {
+  font-size: clamp(32px, 4vw, 68px);
+  margin: 8px 0;
+}
+.access {
+  align-self: center;
+  justify-self: center;
+  width: min(380px, 88%);
+  padding: 40px 0;
+}
+.access > p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 32px 0 8px;
+  color: #647083;
+}
+.access h2 {
+  font-size: 30px;
+}
+.access label {
+  margin-bottom: 18px;
+}
+.access button {
+  width: 100%;
+}
+.access a {
+  color: var(--red-deep);
+  font-weight: bold;
+}
+.access form p {
+  margin: 16px 0;
+}
+.access > a {
+  display: block;
+  border-top: 1px solid #ddd;
+  padding-top: 18px;
+  color: #556072;
+}
+.rail {
+  background: white;
+  border-right: 1px solid #e2e5ea;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 16px;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+.rail img {
+  margin: 0 auto 40px;
+}
+.rail nav {
+  display: grid;
+  gap: 5px;
+}
+.panel button,
+.rail a {
+  font: inherit;
+  font-weight: 600;
+  color: #515c6b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #dae0e6;
+  border-radius: 8px;
+  background: white;
+  padding: 0 15px;
+  min-height: 42px;
+}
+.rail button,
+.rail a {
+  border: none;
+  justify-content: start;
+  gap: 12px;
+  min-height: 46px;
+}
+.rail a {
+  margin-top: auto;
+  margin-bottom: 32px;
+}
+.panel button:enabled:hover,
+.rail a:hover {
+  background: #eef1f5;
+}
+.rail button[aria-current],
+.rail button[aria-current]:hover {
+  background: #e5f5ec;
+  color: #006738;
+}
+.panel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.top,
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.top {
+  background: white;
+  border-bottom: 1px solid #e2e5ea;
+  padding: 13px 4%;
+  color: #596272;
+  font-weight: 600;
+}
+.top b {
+  margin: 0 10px;
+  color: #bbc1ca;
+}
+.top button {
+  border: none;
+}
+.content {
+  width: 92%;
+  max-width: 1360px;
+  margin: 32px auto 70px;
+}
+.title {
+  margin-bottom: 24px;
+}
+.title h1 {
+  font-size: 32px;
+  margin: 0;
+  line-height: 1.15;
+}
+.panel :is(.primary, button[type="submit"], button:global(.button)) {
+  background: var(--red);
+  border: none;
+  color: white;
+}
+.panel
+  :is(.primary, button[type="submit"], button:global(.button)):enabled:hover {
+  background: var(--red-deep);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.metrics article,
+.panel section,
+.content > div > form,
+.content :global(.admin-grid) > form {
+  border: 1px solid #e2e6eb;
+  border-radius: 15px;
+  background: white;
+  padding: 24px;
+  box-shadow: 0 2px 4px #17213504;
+  min-width: 0;
+}
+.metrics article {
+  padding: 18px;
+}
+.metrics article > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: bold;
+  color: #455061;
+}
+.metrics svg {
+  background: #ffedf0;
+  color: #bf2034;
+  padding: 7px;
+  box-sizing: content-box;
+  border-radius: 9px;
+}
+.metrics article:nth-child(2) svg {
+  background: #e7f5ef;
+  color: #147955;
+}
+.metrics article:nth-child(3) svg {
+  background: #ebf1fe;
+  color: #345bb7;
+}
+.metrics article:last-child svg {
+  background: #f2edfc;
+  color: #7042b5;
+}
+.metrics strong {
+  display: block;
+  font-size: 32px;
+  margin-top: 7px;
+  letter-spacing: -0.04em;
+}
+.metrics small,
+.panel p {
+  color: #606b79;
+  font-size: 13px;
+}
+.panel section {
+  margin: 18px 0;
+}
+.panel h2 {
+  font-size: 21px;
+  margin-bottom: 16px;
+}
+.panel form,
+.panel :global(.admin-grid) {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+.panel :global(.admin-grid) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.panel section > form {
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  align-items: end;
+  border-bottom: 1px solid #ebedf1;
+  padding-bottom: 22px;
+  margin-bottom: 18px;
+}
+
+.panel section[aria-labelledby] > form {
+  grid-template-columns: 1.8fr 1fr 1fr auto;
+}
+.panel label,
+.login label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+}
+:is(.panel, .login) :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid #d7dde5;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font: 14px Arial;
+  background: white;
+  color: #222936;
+}
+.panel textarea {
+  min-height: 90px;
+}
+.panel input[type="checkbox"] {
+  width: 18px;
+  min-height: 18px;
+}
+.panel :global(.check) {
+  display: flex;
+  align-items: center;
+}
+.panel ul {
+  padding: 0;
+  list-style: none;
+}
+.panel li {
+  border-top: 1px solid #ebedf1;
+  padding: 15px 0;
+}
+.panel li button {
+  margin: 6px;
+}
+.panel summary {
+  cursor: pointer;
+  color: #36445a;
+  padding: 8px 0;
+  font-weight: 600;
+}
+.panel summary:has(time) {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto auto auto;
+  align-items: center;
+  gap: 16px;
+}
+.panel summary:has(time)::after {
+  content: "⌄";
+  font-size: 20px;
+}
+.panel details[open] > summary:has(time)::after {
+  transform: rotate(180deg);
+}
+.panel summary span {
+  font-weight: normal;
+}
+.panel summary [data-payment="pending"] {
+  color: #915300;
+}
+.panel summary [data-payment="paid"] {
+  color: #13704c;
+}
+.panel details[open] {
+  background: #f7f9fb;
+  padding: 16px;
+  border-radius: 10px;
+}
+.panel details form {
+  margin: 16px 0;
+}
+.content nav {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.notice {
+  background: #fff4d9;
+  padding: 12px;
+  border-radius: 8px;
+}
+@media (max-width: 1100px) {
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .panel section[aria-labelledby] > form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 850px) {
+  .panel,
+  .login {
+    display: block;
+  }
+  .cover {
+    display: none;
+  }
+  .access {
+    margin: auto;
+  }
+  .rail {
+    position: static;
+    height: auto;
+    padding: 12px;
+  }
+  .rail img {
+    width: 100px;
+    height: auto;
+    margin: 0 0 10px;
+  }
+  .rail a {
+    position: absolute;
+    margin-bottom: 0;
+    right: 10px;
+    top: 6px;
+  }
+  .rail nav {
+    display: flex;
+    overflow: auto;
+  }
+  .rail button {
+    white-space: nowrap;
+    font-size: 13px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .top {
+    padding-block: 3px;
+    font-size: 12px;
+  }
+  .content {
+    margin-top: 20px;
+  }
+}
+@media (max-width: 620px) {
+  .metrics {
+    gap: 9px;
+  }
+  .metrics article {
+    padding: 12px;
+  }
+  .metrics strong {
+    font-size: 26px;
+  }
+  .metrics small,
+  .metrics article > div {
+    font-size: 12px;
+  }
+  .metrics svg {
+    padding: 4px;
+  }
+  .title h1 {
+    font-size: 23px;
+  }
+  .title button {
+    font-size: 12px;
+    padding: 0 10px;
+    flex-shrink: 0;
+  }
+  .panel section,
+  .content > div > form {
+    padding: 16px;
+  }
+  .panel section[aria-labelledby] > form,
+  .panel :global(.admin-grid),
+  .panel summary:has(time) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .content nav {
+    gap: 6px;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .content nav button {
+    padding: 0 8px;
+  }
+}

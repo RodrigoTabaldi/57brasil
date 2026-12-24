@@ -18,12 +18,15 @@ public sealed class AdminProductPublishingTests
     {
         var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
             ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
+        var adminEmail = $"admin-{Guid.NewGuid():N}@example.test";
+        var otherEmail = $"other-{Guid.NewGuid():N}@example.test";
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.ConfigureServices(services => services.AddSingleton(new Brasil57.Api.AdminOwner(adminEmail)));
             builder.UseSetting("ConnectionStrings:Default", connection);
             builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-admin-{Guid.NewGuid():N}"));
         });
         Guid categoryId, placeholderBrandId, realBrandId;
-        var adminEmail = $"admin-{Guid.NewGuid():N}@example.test";
+
         var customerEmail = $"customer-{Guid.NewGuid():N}@example.test";
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -43,12 +46,22 @@ public sealed class AdminProductPublishingTests
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
             if (!await roles.RoleExistsAsync("Administrator")) Assert.True((await roles.CreateAsync(new IdentityRole<Guid>("Administrator"))).Succeeded);
             var users = scope.ServiceProvider.GetRequiredService<UserManager<StoreUser>>();
+            var other = new StoreUser { UserName = otherEmail, Email = otherEmail, FullName = "Outro" };
+            Assert.True((await users.CreateAsync(other, "StrongPassword1!")).Succeeded);
+            Assert.True((await users.AddToRoleAsync(other, "Administrator")).Succeeded);
             var admin = new StoreUser { UserName = adminEmail, Email = adminEmail, FullName = "Admin Teste" };
             Assert.True((await users.CreateAsync(admin, "StrongPassword1!")).Succeeded);
             Assert.True((await users.AddToRoleAsync(admin, "Administrator")).Succeeded);
             Assert.True((await users.CreateAsync(new StoreUser { UserName = customerEmail, Email = customerEmail, FullName = "Cliente Teste" }, "StrongPassword1!")).Succeeded);
         }
 
+        using (var other = factory.CreateClient())
+        {
+            var credentials = new { email = otherEmail, password = "StrongPassword1!" };
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Send(other, HttpMethod.Post, "/api/v1/admin/session", credentials)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Send(other, HttpMethod.Post, "/api/v1/account/login", credentials)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync("/api/v1/admin/identity")).StatusCode);
+        }
         using var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/admin/orders")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(client, HttpMethod.Post, "/api/v1/admin/session", new { email = adminEmail, password = "StrongPassword1!" })).StatusCode);
