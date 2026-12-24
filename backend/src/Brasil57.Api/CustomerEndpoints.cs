@@ -26,6 +26,42 @@ public static class CustomerEndpoints
     public static void MapCustomers(this IEndpointRouteBuilder app, IConfiguration config)
     {
         var group = app.MapGroup("/api/v1/account");
+        group.MapGet("/addresses", async (HttpContext c, UserManager<StoreUser> users, StoreDbContext db, CancellationToken ct) => {
+            var user = await users.GetUserAsync(c.User); if (user is null) return Results.Unauthorized();
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await db.CustomerAddresses.AsNoTracking().Where(x => x.UserId == user.Id).OrderByDescending(x => x.IsDefault).ThenBy(x => x.Recipient).ToListAsync(ct));
+        }).RequireAuthorization();
+        group.MapPost("/addresses", async (HttpContext c, AddressInput input, UserManager<StoreUser> users, StoreDbContext db, CancellationToken ct) => {
+            if (!SameOrigin(c)) return Results.StatusCode(403);
+            var user = await users.GetUserAsync(c.User); if (user is null) return Results.Unauthorized();
+            var address = NormalizeAddress(input); if (address is null) return Results.BadRequest(new { message = "Confira os dados do endereço." });
+            address.UserId = user.Id;
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({user.Id.ToString()}))", ct);
+            if (address.IsDefault) await db.CustomerAddresses.Where(x => x.UserId == user.Id && x.IsDefault).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDefault, false), ct);
+            db.CustomerAddresses.Add(address); await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Created($"/api/v1/account/addresses/{address.Id}", address);
+        }).RequireAuthorization().RequireRateLimiting("addresses");
+        group.MapPut("/addresses/{id:guid}", async (Guid id, HttpContext c, AddressInput input, UserManager<StoreUser> users, StoreDbContext db, CancellationToken ct) => {
+            if (!SameOrigin(c)) return Results.StatusCode(403);
+            var user = await users.GetUserAsync(c.User); if (user is null) return Results.Unauthorized();
+            var updated = NormalizeAddress(input); if (updated is null) return Results.BadRequest(new { message = "Confira os dados do endereço." });
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({user.Id.ToString()}))", ct);
+            var address = await db.CustomerAddresses.SingleOrDefaultAsync(x => x.Id == id && x.UserId == user.Id, ct); if (address is null) return Results.NotFound();
+            if (updated.IsDefault) await db.CustomerAddresses.Where(x => x.UserId == user.Id && x.Id != id && x.IsDefault).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDefault, false), ct);
+            address.Recipient = updated.Recipient; address.Cpf = updated.Cpf; address.Phone = updated.Phone; address.Cep = updated.Cep;
+            address.Street = updated.Street; address.Number = updated.Number; address.Complement = updated.Complement;
+            address.Neighborhood = updated.Neighborhood; address.City = updated.City; address.State = updated.State; address.IsDefault = updated.IsDefault;
+            await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); c.Response.Headers.CacheControl = "no-store"; return Results.Ok(address);
+        }).RequireAuthorization().RequireRateLimiting("addresses");
+        group.MapDelete("/addresses/{id:guid}", async (Guid id, HttpContext c, UserManager<StoreUser> users, StoreDbContext db, CancellationToken ct) => {
+            if (!SameOrigin(c)) return Results.StatusCode(403);
+            var user = await users.GetUserAsync(c.User); if (user is null) return Results.Unauthorized();
+            var deleted = await db.CustomerAddresses.Where(x => x.Id == id && x.UserId == user.Id).ExecuteDeleteAsync(ct);
+            return deleted == 0 ? Results.NotFound() : Results.NoContent();
+        }).RequireAuthorization().RequireRateLimiting("addresses");
         group.MapPost("/register", async (HttpContext c, RegisterInput input, UserManager<StoreUser> users, SignInManager<StoreUser> signIn, CancellationToken ct) => {
             if (!SameOrigin(c)) return Results.StatusCode(403);
             var email = input.Email?.Trim().ToLowerInvariant(); var phone = PhoneDigits(input.Phone); var cpf = Digits(input.Cpf);
@@ -78,7 +114,21 @@ public static class CustomerEndpoints
             await users.UpdateSecurityStampAsync(user); return Results.NoContent();
         }).RequireRateLimiting("account");
     }
+    static CustomerAddress? NormalizeAddress(AddressInput input)
+    {
+        static bool Text(string? value, int max) => !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= max;
+        var cpf = Digits(input.Cpf); var phone = PhoneDigits(input.Phone); var cep = Digits(input.Cep);
+        var state = input.State?.Trim().ToUpperInvariant();
+        string[] states = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
+        if (!Text(input.Recipient, 160) || !Text(input.Street, 200) || !Text(input.Number, 30) || input.Complement?.Trim().Length > 100 ||
+            !Text(input.Neighborhood, 100) || !Text(input.City, 100) || !states.Contains(state) ||
+            cep.Length != 8 || !cep.All(char.IsAsciiDigit) || phone.Length is < 10 or > 11 || !phone.All(char.IsAsciiDigit) ||
+            (cpf.Length > 0 && (!cpf.All(char.IsAsciiDigit) || !ValidCpf(cpf)))) return null;
+        return new CustomerAddress { Recipient = input.Recipient.Trim(), Cpf = cpf.Length == 0 ? null : cpf, Phone = phone, Cep = cep,
+            Street = input.Street.Trim(), Number = input.Number.Trim(), Complement = input.Complement?.Trim(), Neighborhood = input.Neighborhood.Trim(), City = input.City.Trim(), State = state!, IsDefault = input.IsDefault };
+    }
 }
+public sealed record AddressInput(string Recipient, string? Cpf, string Phone, string Cep, string Street, string Number, string? Complement, string Neighborhood, string City, string State, bool IsDefault);
 public sealed record RegisterInput(string FullName, string Email, string Phone, string? Cpf, string Password, string ConfirmPassword);
 public sealed record LoginInput(string Email, string Password);
 public sealed record ProfileInput(string FullName, string Phone, string? Cpf);

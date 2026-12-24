@@ -89,6 +89,7 @@ builder.Services.AddRateLimiter(options => {
     });
 });
 builder.Services.AddRateLimiter(options => options.AddPolicy("account", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })));
+builder.Services.AddRateLimiter(options => options.AddPolicy("addresses", context => RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })));
 var app = builder.Build();
 if (args.Contains("--migrate", StringComparer.Ordinal))
 {
@@ -381,12 +382,13 @@ api.MapGet("/cart", async (HttpContext context, StoreDbContext db, CancellationT
     var id = await db.Carts.Where(x => x.UserId == userId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
     if (id is null) return Results.Ok(new { items = Array.Empty<object>(), subtotal = 0m });
     var cart = await db.Carts.AsNoTracking().Where(x => x.Id == id && x.ExpiresAt > DateTimeOffset.UtcNow)
-        .Select(x => new { Items = x.Items.Select(i => new { i.Id, i.ProductId, i.Product.Name, i.Product.Slug, i.Quantity, i.Product.Price, i.ReviewedUnitPrice, i.Product.Published, i.Product.Inactive, i.Product.PriceSourceReference }).ToList() }).FirstOrDefaultAsync(ct);
+        .Select(x => new { Items = x.Items.Select(i => new { i.Id, i.ProductId, i.Product.Name, i.Product.Slug, i.Product.Sku, i.Quantity, i.Product.Price, i.ReviewedUnitPrice, i.Product.Published, i.Product.Inactive, i.Product.CatalogVisible, i.Product.PriceSourceReference }).ToList() }).FirstOrDefaultAsync(ct);
     if (cart is null) return Results.Ok(new { items = Array.Empty<object>(), subtotal = 0m });
     var items = cart.Items.Select(i => new { i.Id, i.ProductId, i.Name, i.Slug, i.Quantity,
         price = i.Published && !i.Inactive && i.Price > 0 && ProductPublicationPolicy.ValidReference(i.PriceSourceReference) ? (decimal?)i.Price : null,
         needsReview = !i.Published || i.Inactive || i.Price <= 0 || !ProductPublicationPolicy.ValidReference(i.PriceSourceReference) || i.ReviewedUnitPrice != i.Price,
-        productUnavailable = !i.Published || i.Inactive || i.Price <= 0 || !ProductPublicationPolicy.ValidReference(i.PriceSourceReference) }).ToList();
+        isConsultation = !i.Inactive && i.CatalogVisible && i.Sku.StartsWith("57BR-", StringComparison.Ordinal) && (!i.Published || i.Price <= 0 || !ProductPublicationPolicy.ValidReference(i.PriceSourceReference)),
+        productUnavailable = (i.Inactive || !i.Published || i.Price <= 0 || !ProductPublicationPolicy.ValidReference(i.PriceSourceReference)) && (i.Inactive || !i.CatalogVisible || !i.Sku.StartsWith("57BR-", StringComparison.Ordinal)) }).ToList();
     return Results.Ok(new { items, subtotal = items.Sum(x => (x.price ?? 0m) * x.Quantity) });
 }).RequireAuthorization();
 api.MapPost("/cart/items", async (HttpContext context, AddCartItem input, StoreDbContext db, CancellationToken ct) => {
@@ -402,8 +404,8 @@ api.MapPost("/cart/items", async (HttpContext context, AddCartItem input, StoreD
     var prior = await db.CartOperations.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId && x.Key == key, ct);
     if (prior is not null)
         return prior.ProductId == input.ProductId && prior.Quantity == input.Quantity ? Results.NoContent() : Results.Conflict(new { message = "Chave já usada para outra operação." });
-    var product = await db.Products.FirstOrDefaultAsync(x => x.Id == input.ProductId && x.Published && !x.Inactive, ct);
-    if (product is null || product.Price <= 0 || !ProductPublicationPolicy.ValidReference(product.PriceSourceReference)) return Results.NotFound();
+    var product = await db.Products.FirstOrDefaultAsync(x => x.Id == input.ProductId && !x.Inactive && (x.Published || (x.CatalogVisible && x.Sku.StartsWith("57BR-"))), ct);
+    if (product is null || !(CatalogQueries.HasVerifiedPrice(product) || CatalogQueries.IsPublicConsultation(product))) return Results.NotFound();
     var id = await db.Carts.Where(x => x.UserId == userId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
     var cart = id is null ? null : await db.Carts.FirstOrDefaultAsync(x => x.Id == id, ct);
     if (cart is null) { cart = new Cart { UserId = userId, ExpiresAt = DateTimeOffset.UtcNow.AddYears(10) }; db.Carts.Add(cart); }
@@ -411,7 +413,7 @@ api.MapPost("/cart/items", async (HttpContext context, AddCartItem input, StoreD
     var item = await db.CartItems.FirstOrDefaultAsync(x => x.CartId == cart.Id && x.ProductId == input.ProductId, ct);
     var quantity = (item?.Quantity ?? 0) + input.Quantity;
     if (quantity > 99) return Results.Conflict(new { message = "Quantidade máxima excedida." });
-    if (item is null) db.CartItems.Add(new CartItem { CartId = cart.Id, ProductId = input.ProductId, Quantity = quantity, ReviewedUnitPrice = product.Price }); else item.Quantity = quantity;
+    if (item is null) db.CartItems.Add(new CartItem { CartId = cart.Id, ProductId = input.ProductId, Quantity = quantity, ReviewedUnitPrice = CatalogQueries.HasVerifiedPrice(product) ? product.Price : null }); else item.Quantity = quantity;
     db.CartOperations.Add(new CartOperation { UserId = userId.Value, Key = key, ProductId = input.ProductId, Quantity = input.Quantity });
     await db.SaveChangesAsync(ct);
     await transaction.CommitAsync(ct);
@@ -441,7 +443,8 @@ api.MapPatch("/cart/items/{itemId:guid}", async (Guid itemId, HttpContext contex
     var item = await db.CartItems.FirstOrDefaultAsync(x => x.Id == itemId && x.CartId == id, ct);
     if (item is null) return Results.NotFound();
     var product = await db.Products.AsNoTracking().FirstAsync(x => x.Id == item.ProductId, ct);
-    if (!product.Published || product.Inactive || product.Price <= 0 || !ProductPublicationPolicy.ValidReference(product.PriceSourceReference)) return Results.Conflict(new { message = "Produto indisponível. Remova-o do carrinho." });
+    if (!(CatalogQueries.HasVerifiedPrice(product) || CatalogQueries.IsPublicConsultation(product))) return Results.Conflict(new { message = "Produto indisponível. Remova-o do carrinho." });
+    if (!CatalogQueries.HasVerifiedPrice(product) && input.ReviewedUnitPrice is not null) return Results.Conflict(new { message = "Preço ainda não disponível." });
     if (input.ReviewedUnitPrice is not null && input.ReviewedUnitPrice != product.Price) return Results.Conflict(new { message = "O preço mudou novamente. Revise o valor atual." });
     item.Quantity = input.Quantity;
     if (input.ReviewedUnitPrice == product.Price) item.ReviewedUnitPrice = product.Price;

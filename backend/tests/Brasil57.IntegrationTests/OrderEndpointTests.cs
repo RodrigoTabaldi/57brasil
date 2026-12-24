@@ -36,7 +36,7 @@ public sealed class OrderEndpointTests
         if (key is not null) request.Headers.Add("Idempotency-Key", key);
         return request;
     }
-    static async Task<(WebApplicationFactory<Program> Factory, HttpClient Client, Guid CartId, Guid ItemId)> Setup(Shipping shipping, string environment = "Testing")
+    static async Task<(WebApplicationFactory<Program> Factory, HttpClient Client, Guid CartId, Guid ItemId)> Setup(IShippingProvider shipping, string environment = "Testing")
     {
         var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE") ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE.");
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
@@ -64,6 +64,54 @@ public sealed class OrderEndpointTests
         using var login = Request(HttpMethod.Post, "/api/v1/account/login", new { email, password = "StrongPassword1!" });
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(login)).StatusCode);
         return (factory, client, cartId, itemId);
+    }
+    private sealed class QuoteHandler : HttpMessageHandler
+    {
+        public decimal Price { get; set; } = 6m;
+        public List<string> Requests { get; } = [];
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var payload = System.Text.Json.JsonSerializer.Serialize(new[] { new { id = 1, name = "Entrega", custom_price = Price.ToString(System.Globalization.CultureInfo.InvariantCulture), custom_delivery_time = 3 } });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json") };
+        }
+    }
+    [Fact]
+    public async Task Multi_product_quote_is_recalculated_and_persisted_with_server_prices()
+    {
+        var handler = new QuoteHandler();
+        var provider = new MelhorEnvioShippingProvider(new HttpClient(handler), "test-token", "01001000", "57Brasil (teste@example.test)", true);
+        var (factory, client, cartId, _) = await Setup(provider);
+        using (factory) using (client)
+        {
+            await using (var scope = factory.Services.CreateAsyncScope()) {
+                var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+                var product = new Product { Name = "Outro produto", Sku = $"SKU-{Guid.NewGuid():N}", Slug = $"product-{Guid.NewGuid():N}", Price = 12, PriceSourceReference = "tabela de preço", Published = true, WeightKg = 2, WidthCm = 10, HeightCm = 20, LengthCm = 30, Category = new Category { Name = "Categoria", Slug = $"cat-{Guid.NewGuid():N}" }, Brand = new Brand { Name = "Marca", Slug = $"brand-{Guid.NewGuid():N}" }, Inventory = new InventoryItem() };
+                db.CartItems.Add(new CartItem { CartId = cartId, Product = product, Quantity = 2, ReviewedUnitPrice = 12m }); await db.SaveChangesAsync();
+            }
+            using (var quote = Request(HttpMethod.Post, "/api/v1/checkout/quote", new { cep = "20040002", price = 0, shippingTotal = 0 })) {
+                using var response = await client.SendAsync(quote); Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                using var result = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                Assert.Equal(6m, result.RootElement[0].GetProperty("price").GetDecimal());
+            }
+            using (var payload = System.Text.Json.JsonDocument.Parse(Assert.Single(handler.Requests))) {
+                var products = payload.RootElement.GetProperty("products"); Assert.Equal(2, products.GetArrayLength());
+                Assert.Contains(products.EnumerateArray(), p => p.GetProperty("quantity").GetInt32() == 2 && p.GetProperty("insurance_value").GetDecimal() == 12m);
+                Assert.Equal("20040002", payload.RootElement.GetProperty("to").GetProperty("postal_code").GetString());
+            }
+            handler.Price = 8m;
+            var address = new { cep = "20040002", street = "Rua A", number = "10", neighborhood = "Centro", city = "Rio de Janeiro", state = "RJ" };
+            var review = new { address, shippingServiceId = "1", reviewedShippingPrice = 6m, shippingTotal = 0, itemsTotal = 0 };
+            using (var stale = Request(HttpMethod.Post, "/api/v1/orders", review, Guid.NewGuid().ToString("N"))) Assert.Equal(HttpStatusCode.Conflict, (await client.SendAsync(stale)).StatusCode);
+            await using (var scope = factory.Services.CreateAsyncScope()) Assert.False(await scope.ServiceProvider.GetRequiredService<StoreDbContext>().Orders.AnyAsync(x => x.CartId == cartId));
+            var updated = new { address, shippingServiceId = "1", reviewedShippingPrice = 8m, shippingTotal = 0, itemsTotal = 0 };
+            using (var create = Request(HttpMethod.Post, "/api/v1/orders", updated, Guid.NewGuid().ToString("N"))) Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(create)).StatusCode);
+            await using (var scope = factory.Services.CreateAsyncScope()) {
+                var order = await scope.ServiceProvider.GetRequiredService<StoreDbContext>().Orders.Include(x => x.Items).SingleAsync(x => x.CartId == cartId);
+                Assert.Equal(44m, order.ItemsTotal); Assert.Equal(8m, order.ShippingTotal); Assert.Equal("1", order.ShippingServiceId); Assert.Equal(2, order.Items.Count);
+            }
+            Assert.Equal(3, handler.Requests.Count);
+        }
     }
     [Theory]
     [InlineData("Development")]

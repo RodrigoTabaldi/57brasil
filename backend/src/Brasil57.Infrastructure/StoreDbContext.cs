@@ -29,10 +29,28 @@ public sealed class StoreDbContext(DbContextOptions<StoreDbContext> options) : I
     public DbSet<PaymentNotification> PaymentNotifications => Set<PaymentNotification>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentEvent> PaymentEvents => Set<PaymentEvent>();
+    public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<Product>().HasIndex(x => x.PriceId).IsUnique();
+        model.Entity<Product>().Property(x => x.PriceId).HasDefaultValueSql("gen_random_uuid()");
+        model.Entity<CustomerAddress>(e => {
+            e.HasKey(x => x.Id);
+            e.HasOne<StoreUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.UserId).IsUnique().HasFilter("\"IsDefault\"").HasDatabaseName("IX_CustomerAddresses_Default");
+            e.Property(x => x.Recipient).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Cpf).HasMaxLength(11);
+            e.Property(x => x.Phone).HasMaxLength(11).IsRequired();
+            e.Property(x => x.Cep).HasMaxLength(8).IsRequired();
+            e.Property(x => x.Street).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            e.Property(x => x.Complement).HasMaxLength(100);
+            e.Property(x => x.Neighborhood).HasMaxLength(100).IsRequired();
+            e.Property(x => x.City).HasMaxLength(100).IsRequired();
+            e.Property(x => x.State).HasMaxLength(2).IsRequired();
+        });
         model.Entity<ProductPurchaseRequest>(e => {
             e.HasKey(x => x.Id); e.HasIndex(x => new { x.UserId, x.CreatedAt });
             e.HasOne<StoreUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);

@@ -151,8 +151,32 @@ public sealed class AdminProductPublishingTests
         }
         var createdDraft = await Send(client, HttpMethod.Post, "/api/v1/admin/products", draftInput);
         Assert.Equal(HttpStatusCode.Created, createdDraft.StatusCode);
-        var draftId = (await createdDraft.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("id").GetGuid();
+        var draftBody = await createdDraft.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var draftId = draftBody.GetProperty("id").GetGuid();
         var draftPath = $"/api/v1/admin/products/{draftId}";
+        var priceId = draftBody.GetProperty("priceId").GetGuid();
+        Assert.NotEqual(Guid.Empty, priceId);
+        using (var listed = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync($"/api/v1/admin/products?q={draftSku}"))) {
+            var item = Assert.Single(listed.RootElement.GetProperty("items").EnumerateArray());
+            Assert.Equal(priceId, item.GetProperty("priceId").GetGuid());
+        }
+        var emptySku = $"EMPTY-{Guid.NewGuid():N}";
+        using var emptyProduct = await Send(client, HttpMethod.Post, "/api/v1/admin/products", new { name = "Produto sem preço", slug = emptySku.ToLowerInvariant(), sku = emptySku, categoryId, brandId = realBrandId, price = 0m, stock = 0, published = false });
+        Assert.Equal(HttpStatusCode.Created, emptyProduct.StatusCode);
+        var emptyBody = await emptyProduct.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var emptyProductId = emptyBody.GetProperty("id").GetGuid();
+        var emptyPriceId = emptyBody.GetProperty("priceId").GetGuid();
+        Assert.NotEqual(Guid.Empty, emptyPriceId); Assert.NotEqual(priceId, emptyPriceId);
+        await using (var emptyScope = factory.Services.CreateAsyncScope()) {
+            var saved = await emptyScope.ServiceProvider.GetRequiredService<StoreDbContext>().Products.SingleAsync(x => x.Id == emptyProductId);
+            Assert.Equal(0m, saved.Price); Assert.Null(saved.PriceSourceReference); Assert.False(saved.Published); Assert.Equal(emptyPriceId, saved.PriceId);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Post, "/api/v1/admin/products", new { name = "Preço inválido", slug = $"invalid-{Guid.NewGuid():N}", sku = $"INVALID-{Guid.NewGuid():N}", categoryId, brandId = realBrandId, price = 1.001m, stock = 0, published = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Patch, draftPath, new { price = 10.999m, priceSourceReference = "Tabela verificada 123" })).StatusCode);
+        await using (var priceScope = factory.Services.CreateAsyncScope()) {
+            var savedPrice = await priceScope.ServiceProvider.GetRequiredService<StoreDbContext>().Products.Where(x => x.Id == draftId).Select(x => new { x.Price, x.PriceId }).SingleAsync();
+            Assert.Equal(10m, savedPrice.Price); Assert.Equal(priceId, savedPrice.PriceId);
+        }
         using (var draftCatalog = await client.GetAsync($"/api/v1/catalog-items?q={draftSku}")) {
             Assert.Equal(HttpStatusCode.OK, draftCatalog.StatusCode);
             using var json = System.Text.Json.JsonDocument.Parse(await draftCatalog.Content.ReadAsStringAsync());

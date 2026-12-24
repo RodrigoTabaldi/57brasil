@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { AuthModal, currentUser } from "@/components/ui/AuthModal";
+import { AddToCart } from "@/components/ui/AddToCart";
 
 export function ProductPurchaseRequest({ productId, buttonLabel = "Solicitar compra", buttonClassName = "button", showCartButton = false }: { productId: string; buttonLabel?: string; buttonClassName?: string; showCartButton?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -13,10 +14,6 @@ export function ProductPurchaseRequest({ productId, buttonLabel = "Solicitar com
   async function start() {
     try { if (await currentUser()) setOpen(true); else setAuth(true); }
     catch { setStatus("Não foi possível verificar sua sessão."); }
-  }
-
-  function handleCartNotice() {
-    setStatus("Este item está sob consulta: clique em Comprar para solicitar confirmação de preço e disponibilidade antes de adicioná-lo a um pedido.");
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -41,9 +38,7 @@ export function ProductPurchaseRequest({ productId, buttonLabel = "Solicitar com
     {!open && (
       <div className="part-purchase-row">
         <button type="button" className={buttonClassName} onClick={() => void start()}>{buttonLabel}</button>
-        {showCartButton && (
-          <button type="button" className="part-add-cart-btn" onClick={handleCartNotice}>Adicionar ao carrinho</button>
-        )}
+        {showCartButton && <AddToCart productId={productId} cartOnly buttonClassName="part-add-cart-btn" />}
       </div>
     )}
     {open && <form onSubmit={event => void submit(event)}>

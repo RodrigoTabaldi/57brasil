@@ -6,6 +6,8 @@ namespace Brasil57.Api;
 
 internal static class CatalogQueries
 {
+    internal static bool HasVerifiedPrice(Product product) => product.Published && !product.Inactive && product.Price > 0 && ProductPublicationPolicy.ValidReference(product.PriceSourceReference);
+    internal static bool IsPublicConsultation(Product product) => !product.Inactive && product.CatalogVisible && product.Sku.StartsWith("57BR-", StringComparison.Ordinal) && !HasVerifiedPrice(product);
     internal static bool Valid(string? q, decimal? minPrice, decimal? maxPrice) =>
         q?.Length is not > 120 && minPrice is not < 0 && maxPrice is not < 0 &&
         (minPrice is null || maxPrice is null || maxPrice >= minPrice);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LogisticFields } from "./LogisticFields";
 
 export type AdminProductRecord = {
   id: string; name: string; slug: string; sku: string; price: number; published: boolean; inactive: boolean;
@@ -85,10 +86,7 @@ export function ProductEditor({ product, brands, categories, onSaved }: { produc
       <fieldset><legend>Tipos de veículo confirmados pelo documento</legend>{[["carro", "Carro"], ["moto", "Moto"], ["caminhao", "Caminhão"]].map(([value, label]) => <label key={value}><input type="checkbox" name="vehicleFamilies" value={value} defaultChecked={product.vehicleFamilies?.includes(value) ?? false} /> {label}</label>)}</fieldset>
       <label>Aplicação informada<textarea name="applicationNotes" defaultValue={product.applicationNotes ?? ""} maxLength={500} /></label>
       <label>Data da confirmação<input name="supplierConfirmedAt" type="date" defaultValue={product.supplierConfirmedAt?.slice(0, 10) ?? ""} /></label>
-      <label>Peso (kg)<input name="weightKg" type="number" min="0.001" step="0.001" defaultValue={product.weightKg ?? ""} /></label>
-      <label>Altura (cm)<input name="heightCm" type="number" min="0.01" step="0.01" defaultValue={product.heightCm ?? ""} /></label>
-      <label>Largura (cm)<input name="widthCm" type="number" min="0.01" step="0.01" defaultValue={product.widthCm ?? ""} /></label>
-      <label>Comprimento (cm)<input name="lengthCm" type="number" min="0.01" step="0.01" defaultValue={product.lengthCm ?? ""} /></label>
+      <LogisticFields initial={product} />
       <label>Resumo<input maxLength={1000} name="shortDescription" defaultValue={product.shortDescription ?? ""} /></label>
       <label>Descrição completa<textarea name="description" defaultValue={product.description ?? ""} /></label>
       <label>Adicionar imagem (URL HTTPS)<input name="imageUrl" type="url" pattern="https://.+" maxLength={500} placeholder="https://exemplo.com/imagem.jpg" /></label>

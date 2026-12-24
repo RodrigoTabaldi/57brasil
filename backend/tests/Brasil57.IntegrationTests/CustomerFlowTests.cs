@@ -15,6 +15,56 @@ namespace Brasil57.IntegrationTests;
 public sealed class CustomerFlowTests
 {
     [Fact]
+    public async Task Addresses_are_isolated_validated_and_consistent_when_default_is_changed_concurrently()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
+            ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("ConnectionStrings:Default", connection);
+            builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-address-{Guid.NewGuid():N}"));
+            builder.ConfigureServices(services => services.ConfigureApplicationCookie(options => options.Cookie.SecurePolicy = Microsoft.AspNetCore.Http.CookieSecurePolicy.SameAsRequest));
+        });
+        await using (var scope = factory.Services.CreateAsyncScope()) await scope.ServiceProvider.GetRequiredService<StoreDbContext>().Database.MigrateAsync();
+        using var owner = factory.CreateClient(); using var stranger = factory.CreateClient(); using var anonymous = factory.CreateClient();
+        var email = $"address-{Guid.NewGuid():N}@example.test";
+        var otherEmail = $"address-{Guid.NewGuid():N}@example.test";
+        object Registration(string mail) => new { fullName = "Cliente Teste", email = mail, phone = "11999999999", cpf = (string?)null, password = "StrongPassword1!", confirmPassword = "StrongPassword1!" };
+        Assert.Equal(HttpStatusCode.OK, (await Post(owner, "/api/v1/account/register", Registration(email))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post(stranger, "/api/v1/account/register", Registration(otherEmail))).StatusCode);
+        object Address(string street, bool primary, string cep = "01001000") => new { recipient = "Destinatário", cpf = (string?)null, phone = "11999999999", cep, street, number = "10", complement = (string?)null, neighborhood = "Sé", city = "São Paulo", state = "SP", isDefault = primary };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/v1/account/addresses")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(owner, "/api/v1/account/addresses", Address("Rua A", false, "123"))).StatusCode);
+        using var noOrigin = await owner.PostAsJsonAsync("/api/v1/account/addresses", Address("Rua A", false));
+        Assert.Equal(HttpStatusCode.Forbidden, noOrigin.StatusCode);
+        var created = await Task.WhenAll(Post(owner, "/api/v1/account/addresses", Address("Rua A", true)), Post(owner, "/api/v1/account/addresses", Address("Rua B", true)));
+        Assert.All(created, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+        using var firstJson = System.Text.Json.JsonDocument.Parse(await created[0].Content.ReadAsStringAsync());
+        var firstId = firstJson.RootElement.GetProperty("id").GetGuid();
+        using (var list = System.Text.Json.JsonDocument.Parse(await owner.GetStringAsync("/api/v1/account/addresses"))) {
+            Assert.Equal(2, list.RootElement.GetArrayLength());
+            Assert.Single(list.RootElement.EnumerateArray(), x => x.GetProperty("isDefault").GetBoolean());
+        }
+        async Task<HttpResponseMessage> Modify(HttpClient client, HttpMethod method, Guid id, object? value = null) {
+            using var request = new HttpRequestMessage(method, $"/api/v1/account/addresses/{id}") { Content = value is null ? null : JsonContent.Create(value) };
+            request.Headers.Add("Origin", "http://localhost"); return await client.SendAsync(request);
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await Modify(stranger, HttpMethod.Put, firstId, Address("Invadida", true))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Modify(stranger, HttpMethod.Delete, firstId)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Modify(owner, HttpMethod.Put, firstId, Address("Rua atualizada", true))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Post(owner, "/api/v1/account/logout", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post(owner, "/api/v1/account/login", new { email, password = "StrongPassword1!" })).StatusCode);
+        using (var list = System.Text.Json.JsonDocument.Parse(await owner.GetStringAsync("/api/v1/account/addresses"))) {
+            var updated = Assert.Single(list.RootElement.EnumerateArray(), x => x.GetProperty("id").GetGuid() == firstId);
+            Assert.Equal("Rua atualizada", updated.GetProperty("street").GetString());
+            Assert.True(updated.GetProperty("isDefault").GetBoolean());
+            Assert.Single(list.RootElement.EnumerateArray(), x => x.GetProperty("isDefault").GetBoolean());
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await Modify(owner, HttpMethod.Delete, firstId)).StatusCode);
+        using (var list = System.Text.Json.JsonDocument.Parse(await owner.GetStringAsync("/api/v1/account/addresses"))) Assert.DoesNotContain(list.RootElement.EnumerateArray(), x => x.GetProperty("id").GetGuid() == firstId);
+    }
+
+    [Fact]
     public async Task Password_recovery_does_not_disclose_account_when_smtp_fails()
     {
         var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
@@ -74,6 +124,11 @@ public sealed class CustomerFlowTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await customer.GetAsync("/api/v1/cart")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Add(customer, productId, Guid.NewGuid().ToString())).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Post(customer, "/api/v1/account/register", new { fullName = "Cliente Teste", email, phone = "+5566996308666", cpf = (string?)null, password = "StrongPassword1!", confirmPassword = "StrongPassword1!" })).StatusCode);
+        var address = new { recipient = "Cliente Teste", cpf = (string?)null, phone = "11999999999", cep = "01001000", street = "Praça da Sé", number = "1", complement = (string?)null, neighborhood = "Sé", city = "São Paulo", state = "SP", isDefault = true };
+        using var addressCreated = await Post(customer, "/api/v1/account/addresses", address);
+        Assert.Equal(HttpStatusCode.Created, addressCreated.StatusCode);
+        using var addressJson = System.Text.Json.JsonDocument.Parse(await addressCreated.Content.ReadAsStringAsync());
+        var addressId = addressJson.RootElement.GetProperty("id").GetGuid();
         Assert.Equal("66996308666", (await customer.GetFromJsonAsync<ProfileResponse>("/api/v1/account/me"))!.PhoneNumber);
         var key = Guid.NewGuid().ToString();
         var requests = await Task.WhenAll(Add(customer, productId, key), Add(customer, productId, key));
@@ -114,9 +169,18 @@ public sealed class CustomerFlowTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await customer.GetAsync("/api/v1/cart")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Post(customer, "/api/v1/account/login", new { email, password = "WrongPassword1!" })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Post(customer, "/api/v1/account/login", new { email, password = "StrongPassword1!" })).StatusCode);
+        using (var savedAddresses = System.Text.Json.JsonDocument.Parse(await customer.GetStringAsync("/api/v1/account/addresses")))
+            Assert.Contains(savedAddresses.RootElement.EnumerateArray(), x => x.GetProperty("id").GetGuid() == addressId && x.GetProperty("isDefault").GetBoolean());
         Assert.Equal(email, (await customer.GetFromJsonAsync<ProfileResponse>("/api/v1/account/me"))!.Email);
         Assert.Single((await customer.GetFromJsonAsync<CartResponse>("/api/v1/cart"))!.Items);
         Assert.Equal(HttpStatusCode.OK, (await Post(other, "/api/v1/account/register", new { fullName = "Outro Cliente", email = otherEmail, phone = "11999999998", cpf = (string?)null, password = "StrongPassword1!", confirmPassword = "StrongPassword1!" })).StatusCode);
+        using (var otherAddresses = System.Text.Json.JsonDocument.Parse(await other.GetStringAsync("/api/v1/account/addresses"))) Assert.Empty(otherAddresses.RootElement.EnumerateArray());
+        using (var addressDelete = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/account/addresses/{addressId}")) {
+            addressDelete.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.NotFound, (await other.SendAsync(addressDelete)).StatusCode);
+        }
+        using (var addressUpdate = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/account/addresses/{addressId}") { Content = JsonContent.Create(address) }) {
+            addressUpdate.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.NotFound, (await other.SendAsync(addressUpdate)).StatusCode);
+        }
         using (var invalid = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/account/me") { Content = JsonContent.Create(new { fullName = (string?)null, phone = "11999999998", cpf = (string?)null }) }) { invalid.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.BadRequest, (await other.SendAsync(invalid)).StatusCode); }
         using (var update = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/account/me") { Content = JsonContent.Create(new { fullName = "Outro Atualizado", phone = "11999999998", cpf = (string?)null }) }) { update.Headers.Add("Origin", "http://localhost"); Assert.Equal(HttpStatusCode.OK, (await other.SendAsync(update)).StatusCode); }
         Assert.Equal(email, (await customer.GetFromJsonAsync<ProfileResponse>("/api/v1/account/me"))!.Email);

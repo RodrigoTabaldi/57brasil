@@ -140,7 +140,7 @@ public static partial class AdminEndpoints
             if (status == "inactive") query = query.Where(x => x.Inactive);
             if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); if (term.Length > 120) return Results.BadRequest(); query = query.Where(x => EF.Functions.ILike(x.Name, $"%{term}%") || EF.Functions.ILike(x.Sku, $"%{term}%")); }
             var total = await query.CountAsync(ct);
-            var items = await query.OrderBy(x => x.Name).ThenBy(x => x.Id).Skip((currentPage - 1) * 50).Take(50).Select(x => new { x.Id, x.Name, x.Sku, x.Slug, x.Price, x.Published, x.Inactive, x.BrandId, x.CategoryId, x.ManufacturerCode, x.ShortDescription, x.Description, x.PriceSourceReference, x.StockSourceReference, x.CompatibilitySourceReference, x.VehicleFamilies, x.SupplierConfirmedAt, x.ApplicationNotes, x.WeightKg, x.HeightCm, x.WidthCm, x.LengthCm, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), Images = x.Images.OrderBy(i => i.SortOrder).Select(i => new { i.Id, i.Url, i.AltText, i.SortOrder }).ToList(), Available = x.Inventory.OnHand - x.Inventory.Reserved }).ToListAsync(ct);
+            var items = await query.OrderBy(x => x.Name).ThenBy(x => x.Id).Skip((currentPage - 1) * 50).Take(50).Select(x => new { x.Id, x.Name, x.Sku, x.Slug, x.Price, x.PriceId, x.Published, x.Inactive, x.BrandId, x.CategoryId, x.ManufacturerCode, x.ShortDescription, x.Description, x.PriceSourceReference, x.StockSourceReference, x.CompatibilitySourceReference, x.VehicleFamilies, x.SupplierConfirmedAt, x.ApplicationNotes, x.WeightKg, x.HeightCm, x.WidthCm, x.LengthCm, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), Images = x.Images.OrderBy(i => i.SortOrder).Select(i => new { i.Id, i.Url, i.AltText, i.SortOrder }).ToList(), Available = x.Inventory.OnHand - x.Inventory.Reserved }).ToListAsync(ct);
             return Results.Ok(new { items, total, page = currentPage, pageSize = 50 });
         });
         protectedAdmin.MapGet("/categories", async (StoreDbContext db, string? q, CancellationToken ct) => await db.Categories.AsNoTracking().Where(x => q == null || EF.Functions.ILike(x.Name, $"%{q}%")).OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, x.Slug, x.Active }).ToListAsync(ct));
@@ -174,7 +174,7 @@ public static partial class AdminEndpoints
         });
         protectedAdmin.MapPost("/products", async (HttpContext context, AdminProduct input, StoreDbContext db, CancellationToken ct) => {
             if (!SameOrigin(context)) return Results.StatusCode(403);
-            if (!ValidName(input.Name) || !ValidSlug(input.Slug, 180) || string.IsNullOrWhiteSpace(input.Sku) || input.Sku.Trim().Length > 80 || input.Price is < 0 or > 9999999999.99m || input.Stock < 0 || input.WeightKg is < 0 or > 999999 || input.HeightCm is < 0 or > 999999 || input.WidthCm is < 0 or > 999999 || input.LengthCm is < 0 or > 999999) return Results.BadRequest();
+            if (!ValidName(input.Name) || !ValidSlug(input.Slug, 180) || string.IsNullOrWhiteSpace(input.Sku) || input.Sku.Trim().Length > 80 || !ProductPublicationPolicy.ValidPrice(input.Price) || input.Stock < 0 || input.WeightKg is < 0 or > 999999 || input.HeightCm is < 0 or > 999999 || input.WidthCm is < 0 or > 999999 || input.LengthCm is < 0 or > 999999) return Results.BadRequest();
             if (input.VehicleFamilies?.Any(x => x is not ("carro" or "moto" or "caminhao")) == true || input.ManufacturerCode?.Trim().Length > 100 || input.ShortDescription?.Length > 1000 || input.Description?.Length > 10000) return Results.BadRequest();
             if ((input.VehicleFamilies?.Length > 0 || !string.IsNullOrWhiteSpace(input.ApplicationNotes)) && !ProductPublicationPolicy.ValidReference(input.CompatibilitySourceReference)) return Results.BadRequest();
             var product = new Product { Name = input.Name.Trim(), Slug = input.Slug.Trim(), Sku = input.Sku.Trim(), CategoryId = input.CategoryId, BrandId = input.BrandId, Price = input.Price, PriceSourceReference = ReferenceOrNull(input.PriceSourceReference), StockSourceReference = ReferenceOrNull(input.StockSourceReference), CompatibilitySourceReference = ReferenceOrNull(input.CompatibilitySourceReference), WeightKg = input.WeightKg, HeightCm = input.HeightCm, WidthCm = input.WidthCm, LengthCm = input.LengthCm, Published = input.Published, CatalogVisible = false, ShortDescription = input.ShortDescription?.Trim(), Description = input.Description?.Trim(), ManufacturerCode = input.ManufacturerCode?.Trim(), VehicleFamilies = input.VehicleFamilies?.Distinct().ToArray() ?? [], Inventory = new InventoryItem { OnHand = input.Stock } };
@@ -191,7 +191,7 @@ public static partial class AdminEndpoints
             db.Products.Add(product);
             Audit(db, context, "create", "product", product.Id, ProductEvidenceSnapshot(product));
             try { await db.SaveChangesAsync(ct); } catch (DbUpdateException) { return Results.Conflict(new { message = "SKU ou slug duplicado, ou categoria e marca inválidas." }); }
-            return Results.Created($"/api/v1/products/{product.Slug}", new { product.Id });
+            return Results.Created($"/api/v1/products/{product.Slug}", new { product.Id, product.PriceId });
         });
         protectedAdmin.MapPost("/products/{productId:guid}/images", async (Guid productId, HttpContext context, AdminProductImage input, StoreDbContext db, CancellationToken ct) => {
             if (!SameOrigin(context)) return Results.StatusCode(403);
@@ -230,7 +230,7 @@ public static partial class AdminEndpoints
             if (!SameOrigin(context)) return Results.StatusCode(403);
             if (input.Name is not null && !ValidName(input.Name)) return Results.BadRequest();
             if (input.Slug is not null && !ValidSlug(input.Slug, 180)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["slug"] = ["Use letras minúsculas, números e hífens no slug."] });
-            if (input.Price is < 0 or > 9999999999.99m) return Results.BadRequest();
+            if (input.Price is not null && !ProductPublicationPolicy.ValidPrice(input.Price.Value)) return Results.BadRequest();
             if (input.Sku is not null && (string.IsNullOrWhiteSpace(input.Sku) || input.Sku.Length > 80)) return Results.BadRequest();
             if (input.WeightKg is < 0 or > 999999 || input.HeightCm is < 0 or > 999999 || input.WidthCm is < 0 or > 999999 || input.LengthCm is < 0 or > 999999) return Results.BadRequest();
             if (input.ManufacturerCode?.Trim().Length > 100 || input.ShortDescription?.Length > 1000 || input.Description?.Length > 10000) return Results.BadRequest();
@@ -296,7 +296,7 @@ public static partial class AdminEndpoints
             return Results.NoContent();
         });    }
     private static void Audit(StoreDbContext db, HttpContext context, string action, string entity, Guid entityId, string? evidenceSnapshot = null) { var actorId = Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new InvalidOperationException("Identidade administrativa ausente.")); db.AuditLogs.Add(new AuditLog { ActorId = actorId, Action = action, Entity = entity, EntityId = entityId, EvidenceSnapshot = evidenceSnapshot }); }
-    private static string ProductEvidenceSnapshot(Product product) => JsonSerializer.Serialize(new { product.Price, product.PriceSourceReference, product.StockSourceReference, product.CompatibilitySourceReference, product.SupplierConfirmedAt, product.ApplicationNotes, product.VehicleFamilies, product.Published });
+    private static string ProductEvidenceSnapshot(Product product) => JsonSerializer.Serialize(new { product.PriceId, product.Price, product.PriceSourceReference, product.StockSourceReference, product.CompatibilitySourceReference, product.SupplierConfirmedAt, product.ApplicationNotes, product.VehicleFamilies, product.Published });
     private static string? ReferenceOrNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static bool ValidName(string? value) => !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= 120;
     private static bool ValidOptionalReference(string? value) => value is null || ProductPublicationPolicy.ValidReference(value);

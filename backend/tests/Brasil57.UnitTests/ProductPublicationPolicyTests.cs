@@ -4,6 +4,30 @@ namespace Brasil57.UnitTests;
 
 public sealed class ProductPublicationPolicyTests
 {
+    [Fact]
+    public void Each_product_has_its_own_price_identifier_without_setting_a_price()
+    {
+        var first = new Product { Name = "Primeiro", Slug = "primeiro", Sku = "SKU-1" };
+        var second = new Product { Name = "Segundo", Slug = "segundo", Sku = "SKU-2" };
+        Assert.NotEqual(Guid.Empty, first.PriceId);
+        Assert.NotEqual(first.PriceId, second.PriceId);
+        Assert.Equal(0m, first.Price);
+        Assert.Null(first.PriceSourceReference);
+        Assert.False(ProductPublicationPolicy.CanPublish(first, "marca-real"));
+    }
+    [Theory]
+    [InlineData("0", true)]
+    [InlineData("0.01", true)]
+    [InlineData("9999999999.99", true)]
+    [InlineData("-0.01", false)]
+    [InlineData("0.001", false)]
+    [InlineData("9999999999.999", false)]
+    [InlineData("10000000000", false)]
+    public void Prices_must_fit_reais_and_centavos(string amount, bool valid)
+    {
+        var price = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(valid, ProductPublicationPolicy.ValidPrice(price));
+    }
     [Theory]
     [InlineData(0, "marca-real", 1, 1, 1, 1)]
     [InlineData(10, "marca-a-confirmar", 1, 1, 1, 1)]

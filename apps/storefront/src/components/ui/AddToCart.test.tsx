@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AddToCart } from "./AddToCart";
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const navigation = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: navigation.push }) }));
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); navigation.push.mockClear(); });
 
 it("opens authentication for a visitor and adds the pending product once after registration", async () => {
   let authenticated = false;
@@ -74,4 +75,26 @@ it("adds one published product from the catalog without starting checkout", asyn
   await screen.findByText("Produto adicionado ao carrinho.");
   expect(fetchMock).toHaveBeenCalledWith("/api/v1/cart/items", expect.objectContaining({ method: "POST", body: JSON.stringify({ productId: "published-product", quantity: 1 }) }));
   expect(screen.queryByRole("button", { name: "COMPRAR" })).toBeNull();
+});
+
+it("ao comprar adiciona o item antes de abrir endereço e entrega", async () => {
+  const fetchMock = vi.fn(async (input: string) => String(input).endsWith("/me") ? { ok: true, status: 200, json: async () => ({ fullName: "Cliente" }) } : { ok: true, status: 204 });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<AddToCart productId="product-5" price={10} slug="peca" />);
+  fireEvent.click(screen.getByRole("button", { name: "COMPRAR" }));
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/checkout"));
+  expect(fetchMock).toHaveBeenCalledWith("/api/v1/cart/items", expect.objectContaining({ method: "POST", body: JSON.stringify({ productId: "product-5", quantity: 1 }) }));
+});
+
+it.each(["CEP", "quantidade"])("descarta cotação pendente quando %s muda", async changed => {
+  let resolveResponse!: (value: { ok: boolean; json: () => Promise<unknown> }) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(resolve => { resolveResponse = resolve; })));
+  render(<AddToCart productId="product-4" slug="peca" />);
+  fireEvent.change(screen.getByLabelText("Calcule o frete e prazo de entrega"), { target: { value: "01001000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Calcular" }));
+  if (changed === "CEP") fireEvent.change(screen.getByLabelText("Calcule o frete e prazo de entrega"), { target: { value: "20040002" } });
+  else fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "2" } });
+  await act(async () => resolveResponse({ ok: true, json: async () => [{ serviceId: "1", name: "Entrega antiga", price: 10, deliveryDays: 3 }] }));
+  expect(screen.queryByText(/Entrega antiga/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Calcular" })).toBeTruthy();
 });

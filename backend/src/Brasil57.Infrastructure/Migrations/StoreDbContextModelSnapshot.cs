@@ -17,7 +17,7 @@ namespace Brasil57.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -675,6 +675,11 @@ namespace Brasil57.Infrastructure.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<Guid>("PriceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
                     b.Property<string>("PriceSourceReference")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -730,17 +735,21 @@ namespace Brasil57.Infrastructure.Migrations
 
                     b.HasIndex("Name");
 
-                    b.HasIndex("VehicleFamilies")
-                        .HasDatabaseName("IX_Products_VehicleFamilies_Gin")
-                        .HasMethod("gin");
-
-                    b.HasIndex("VehicleMakeSlug");
+                    b.HasIndex("PriceId")
+                        .IsUnique();
 
                     b.HasIndex("Sku")
                         .IsUnique();
 
                     b.HasIndex("Slug")
                         .IsUnique();
+
+                    b.HasIndex("VehicleFamilies")
+                        .HasDatabaseName("IX_Products_VehicleFamilies_Gin");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("VehicleFamilies"), "gin");
+
+                    b.HasIndex("VehicleMakeSlug");
 
                     b.ToTable("Products", t =>
                         {
@@ -972,6 +981,76 @@ namespace Brasil57.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("ck_version_years", "\"StartYear\" <= \"EndYear\"");
                         });
+                });
+
+            modelBuilder.Entity("Brasil57.Infrastructure.CustomerAddress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Cep")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Complement")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Cpf")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Neighborhood")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("Street")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CustomerAddresses_Default")
+                        .HasFilter("\"IsDefault\"");
+
+                    b.ToTable("CustomerAddresses");
                 });
 
             modelBuilder.Entity("Brasil57.Infrastructure.StoreUser", b =>
@@ -1377,6 +1456,15 @@ namespace Brasil57.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Model");
+                });
+
+            modelBuilder.Entity("Brasil57.Infrastructure.CustomerAddress", b =>
+                {
+                    b.HasOne("Brasil57.Infrastructure.StoreUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
