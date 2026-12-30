@@ -25,7 +25,7 @@ builder.Services.AddDbContext<StoreDbContext>(options => options.UseNpgsql(build
 builder.Services.AddSingleton<CatalogReplicaBackoff>();
 builder.Services.AddScoped<CatalogReadRouter>();
 var redisHost = builder.Configuration["Redis:Host"];
-if (string.IsNullOrWhiteSpace(redisHost)) builder.Services.AddDistributedMemoryCache();
+if (string.IsNullOrWhiteSpace(redisHost)) builder.Services.AddDistributedMemoryCache(options => options.SizeLimit = 32 * 1024 * 1024);
 else builder.Services.AddStackExchangeRedisCache(options => {
     var configuration = new ConfigurationOptions { Password = builder.Configuration["Redis:Password"], AbortOnConnectFail = false, ConnectTimeout = 1000, SyncTimeout = 1000 };
     configuration.EndPoints.Add(redisHost, builder.Configuration.GetValue("Redis:Port", 6379));
@@ -148,7 +148,9 @@ api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, Catalo
     }
     // Compatibility claims require current verified data.
     if (vehicleType is not null) return Results.Ok(await ReadCatalog(primary));
-    var cacheKey = CatalogTaxonomyCache.DiscoveryPageKey(q, effectiveGroup, brand, make, currentPage, side, sort);
+    // Evita poluir Redis/RAM com buscas textuais arbitrárias ou paginação profunda de baixa reutilização.
+    if (!string.IsNullOrWhiteSpace(q) || currentPage > 20) return Results.Ok(await router.ReadAsync(ReadCatalog, ct));
+    var cacheKey = CatalogTaxonomyCache.DiscoveryPageKey(null, effectiveGroup, brand, make, currentPage, side, sort);
     return Results.Ok(await cache.GetOrLoadAsync(cacheKey, () => router.ReadAsync(ReadCatalog, ct), ct, TimeSpan.FromSeconds(5)));
 });
 api.MapGet("/catalog-items/groups", async (CatalogReadRouter router, CatalogTaxonomyCache cache, CancellationToken ct) =>
