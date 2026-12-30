@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: apps/storefront/package-lock.json
       - run: npm ci --no-audit --no-fund
@@ -78,9 +78,17 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f backend/Dockerfile.api -t brasil57-api:ci backend
+      - run: docker build -f backend/Dockerfile.worker -t brasil57-worker:ci backend
+      - run: docker build -f apps/storefront/Dockerfile -t brasil57-storefront:ci apps/storefront
+
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, storefront]
+    needs: [backend, storefront, docker]
     runs-on: ubuntu-latest
     concurrency:
       group: production-vps
@@ -98,4 +106,4 @@ jobs:
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@89.117.145.23 "$DEPLOY_SHA"
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${{ vars.VPS_USER || 'root' }}@${{ secrets.VPS_HOST || '89.117.145.23' }}" "$DEPLOY_SHA"

@@ -1,0 +1,22 @@
+language: "pt-BR"
+
+reviews:
+  profile: "assertive"
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!apps/storefront/public/products/**"
+    - "!backend/src/Brasil57.Api/catalog-products.json"
+    - "!backend/src/Brasil57.Api/catalog-drafts.json"
+    - "!scripts/image-audit-report.json"
+    - "!apps/storefront/package-lock.json"
+    - "!backend/src/Brasil57.Infrastructure/Migrations/**"
+
+chat:
+  auto_reply: true

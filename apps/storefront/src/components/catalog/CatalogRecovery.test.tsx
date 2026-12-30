@@ -10,8 +10,8 @@ const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("next/image", () => ({
-  default: (props: ComponentProps<"img"> & { fill?: boolean; priority?: boolean; sizes?: string }) => {
-    const { fill: _fill, priority: _priority, sizes: _sizes, ...imageProps } = props;
+  default: (props: ComponentProps<"img"> & { fill?: boolean; priority?: boolean; sizes?: string; unoptimized?: boolean }) => {
+    const { fill: _fill, priority: _priority, sizes: _sizes, unoptimized: _unoptimized, ...imageProps } = props;
     return <img {...imageProps} />;
   },
 }));

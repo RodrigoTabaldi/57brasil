@@ -69,7 +69,7 @@ services:
       Shipping__OriginCep: ${SHIPPING_ORIGIN_CEP:-}
       Shipping__UserAgent: ${SHIPPING_USER_AGENT:-}
       Shipping__Environment: ${SHIPPING_ENVIRONMENT:-production}
-      Payment__EnableWebhook: "false"
+      Payment__EnableWebhook: ${PAYMENT_WEBHOOK_ENABLED:-false}
       Payment__AccessToken: ${MERCADO_PAGO_ACCESS_TOKEN:-}
       Payment__WebhookSecret: ${MERCADO_PAGO_WEBHOOK_SECRET:-}
       Payment__SiteUrl: ${PUBLIC_SITE_URL:-}
@@ -99,7 +99,7 @@ services:
       ConnectionStrings__Default: Host=db;Database=brasil57;Username=brasil57;Password=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD};Maximum Pool Size=${DB_WORKER_POOL_MAX:-5}
       RabbitMq__Host: rabbitmq
       RabbitMq__Password: ${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD}
-      Payment__EnableWebhook: "false"
+      Payment__EnableWebhook: ${PAYMENT_WEBHOOK_ENABLED:-false}
       Payment__AccessToken: ${MERCADO_PAGO_ACCESS_TOKEN:-}
       Payment__WebhookSecret: ${MERCADO_PAGO_WEBHOOK_SECRET:-}
       Payment__SiteUrl: ${PUBLIC_SITE_URL:-}

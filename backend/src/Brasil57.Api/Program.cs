@@ -18,7 +18,7 @@ var keyPath = builder.Configuration["DataProtection:KeyPath"] ?? Path.Combine(bu
 Directory.CreateDirectory(keyPath);
 builder.Services.AddDataProtection().SetApplicationName("Brasil57").PersistKeysToFileSystem(new DirectoryInfo(keyPath));
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton(new AdminOwner("rodrigotabaldi01@gmail.com"));
+builder.Services.AddSingleton(new AdminOwner(builder.Configuration["Admin:OwnerEmail"] ?? "rodrigotabaldi01@gmail.com"));
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddDbContext<StoreDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
@@ -463,7 +463,7 @@ api.MapPatch("/cart/items/{itemId:guid}", async (Guid itemId, HttpContext contex
 {
     var email = configuration["BootstrapAdmin:Email"]; var password = configuration["BootstrapAdmin:Password"];
     if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(password)) return;
-    if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) throw new InvalidOperationException("Informe e-mail e senha apenas no bootstrap inicial; remova ambas as variÃ¡veis depois.");
+    if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) throw new InvalidOperationException("Informe e-mail e senha apenas no bootstrap inicial; remova ambas as variáveis depois.");
     var owner = services.GetRequiredService<AdminOwner>();
     if (!owner.Matches(email)) throw new InvalidOperationException("E-mail administrativo não autorizado.");
     email = owner.Email;
@@ -471,12 +471,12 @@ api.MapPatch("/cart/items/{itemId:guid}", async (Guid itemId, HttpContext contex
     if (!await roles.RoleExistsAsync("Administrator")) { var roleResult = await roles.CreateAsync(new IdentityRole<Guid>("Administrator")); if (!roleResult.Succeeded) throw new InvalidOperationException("Falha ao criar papel administrativo."); }
     var existingAdmins = await users.GetUsersInRoleAsync("Administrator");
     if (existingAdmins.Count > 1 || (existingAdmins.Count == 1 && !string.Equals(existingAdmins[0].Email, email, StringComparison.OrdinalIgnoreCase)))
-        throw new InvalidOperationException("JÃ¡ existe outra conta administrativa. Remova as credenciais de bootstrap e investigue a divergÃªncia.");
+        throw new InvalidOperationException("Já existe outra conta administrativa. Remova as credenciais de bootstrap e investigue a divergência.");
     // Never elevate an account that could have been registered through the public endpoint.
     var existing = await users.FindByEmailAsync(email);
     if (existing is not null)
     {
-        if (await users.IsInRoleAsync(existing, "Administrator")) throw new InvalidOperationException("Administrador jÃ¡ criado. Remova BOOTSTRAP_ADMIN_PASSWORD do ambiente antes de executar nova migraÃ§Ã£o.");
+        if (await users.IsInRoleAsync(existing, "Administrator")) throw new InvalidOperationException("Administrador já criado. Remova BOOTSTRAP_ADMIN_PASSWORD do ambiente antes de executar nova migração.");
         throw new InvalidOperationException("O e-mail de bootstrap já pertence a uma conta existente. Escolha outro e-mail e investigue a conta antes de prosseguir.");
     }
     var user = new StoreUser { UserName = email, Email = email, EmailConfirmed = true };

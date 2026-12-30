@@ -30,8 +30,10 @@ fi
 # A bind-mounted Caddyfile can keep its previous inode after git checkout.
 # Recreate the proxy so it loads the configuration from the deployed commit.
 "${compose[@]}" up -d --no-deps --force-recreate proxy
+site_domain="$(grep -E '^SITE_DOMAIN=' "$env_file" | tail -n 1 | cut -d '=' -f 2- | tr -d '\r"'\''' || true)"
+site_domain="${site_domain:-57brasil.com.br}"
 for attempt in {1..30}; do
-  if curl -fsS --max-time 5 https://57brasil.com.br/health/ready >/dev/null && curl -fsS --max-time 5 https://57brasil.com.br/ >/dev/null; then
+  if curl -fsS --max-time 5 "https://${site_domain}/health/ready" >/dev/null && curl -fsS --max-time 5 "https://${site_domain}/" >/dev/null; then
     echo "Deployment healthy: $sha"
     exit 0
   fi
