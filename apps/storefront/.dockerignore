@@ -2,3 +2,9 @@ node_modules
 .next
 *.tsbuildinfo
 .env.local
+public/products/std
+public/products/v2
+public/products/*.jpg
+public/products/*.jpeg
+public/products/*.webp
+public/products/*.png
