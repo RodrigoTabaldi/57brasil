@@ -7,15 +7,15 @@ namespace Brasil57.Api;
 
 public static class CatalogSeed
 {
-    public static async Task EnsureProductsAsync(StoreDbContext db)
+    public static async Task EnsureProductsAsync(StoreDbContext db, CancellationToken ct = default)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "catalog-products.json");
-        var products = JsonSerializer.Deserialize<List<InitialProduct>>(await File.ReadAllTextAsync(path), JsonSerializerOptions.Web)
+        var products = JsonSerializer.Deserialize<List<InitialProduct>>(await File.ReadAllTextAsync(path, ct), JsonSerializerOptions.Web)
             ?? throw new InvalidOperationException("Catálogo inicial inválido.");
         var activeSkus = products.Select(x => x.Sku).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var existing = await db.Products.Include(x => x.Category).Include(x => x.Images).ToDictionaryAsync(x => x.Sku, StringComparer.OrdinalIgnoreCase);
-        var categories = await db.Categories.ToDictionaryAsync(x => x.Slug);
-        var brands = await db.Brands.ToDictionaryAsync(x => x.Slug);
+        var existing = await db.Products.Include(x => x.Category).Include(x => x.Images).ToDictionaryAsync(x => x.Sku, StringComparer.OrdinalIgnoreCase, ct);
+        var categories = await db.Categories.ToDictionaryAsync(x => x.Slug, ct);
+        var brands = await db.Brands.ToDictionaryAsync(x => x.Slug, ct);
 
         // Retira itens demonstrativos antigos (não publicados) que não fazem mais parte do catálogo real.
         foreach (var stale in existing.Values)
@@ -27,6 +27,7 @@ public static class CatalogSeed
             }
         }
 
+        var processed = 0;
         foreach (var item in products)
         {
             var categorySlug = PartTypeSeed.Slug(item.Category);
@@ -82,8 +83,9 @@ public static class CatalogSeed
                 Description = description,
                 Inventory = new InventoryItem { OnHand = 0 },
                 Images = [new ProductImage { Url = imageUrl, AltText = imageAlt, SortOrder = 0 }] });
+            if (++processed % 250 == 0) await db.SaveChangesAsync(ct);
         }
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(ct);
     }
 
     private sealed record InitialProduct(

@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 export type ProductSummary = { id: string; name: string; slug: string; sku: string; price: number; brand: string; category: string; imageUrl: string | null };
 export type ProductDetail = ProductSummary & { manufacturerCode: string | null; shortDescription: string | null; description: string | null; brandSlug: string; categorySlug: string; weightKg: number | null; heightCm: number | null; widthCm: number | null; lengthCm: number | null; images: { id: string; url: string; altText: string }[] };
 export type ProductPage = { items: ProductSummary[]; total: number; page: number; pageSize: number };
@@ -86,12 +88,12 @@ export function getCatalogMakes(): Promise<PartTypeGroup[]> {
     return response.json() as Promise<PartTypeGroup[]>;
   });
 }
-export async function getPartType(slug: string): Promise<PartType | null> {
+export const getPartType = cache(async (slug: string): Promise<PartType | null> => {
   const response = await fetchApi(`/api/v1/catalog-items/${encodeURIComponent(slug)}`);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Não foi possível carregar o tipo de peça.");
   return response.json() as Promise<PartType>;
-}
+});
 export async function getProducts(params: URLSearchParams): Promise<ProductPage> {
   const response = await fetchApi(`/api/v1/products?${params}`);
   if (!response.ok) throw new Error("Não foi possível carregar o catálogo.");
@@ -109,12 +111,12 @@ export async function getProductFacets(params = new URLSearchParams()): Promise<
   if (!response.ok) throw new Error("Não foi possível carregar os filtros.");
   return response.json() as Promise<ProductFacets>;
 }
-export async function getProduct(slug: string): Promise<ProductDetail | null> {
+export const getProduct = cache(async (slug: string): Promise<ProductDetail | null> => {
   const response = await fetchApi(`/api/v1/products/${encodeURIComponent(slug)}`);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Não foi possível carregar o produto.");
   return response.json() as Promise<ProductDetail>;
-}
+});
 export function formatPrice(value: number): string { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value); }
 export type Application = {make:string;model:string;version:string;startYear:number;endYear:number;restriction:string|null};
 export async function getApplications(slug:string):Promise<Application[]>{const response=await fetchApi(`/api/v1/products/${encodeURIComponent(slug)}/applications`);if(!response.ok)throw new Error("Não foi possível carregar as aplicações.");return response.json() as Promise<Application[]>}

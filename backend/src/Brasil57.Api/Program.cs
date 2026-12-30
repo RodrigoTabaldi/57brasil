@@ -21,7 +21,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(new AdminOwner(builder.Configuration["Admin:OwnerEmail"] ?? "rodrigotabaldi01@gmail.com"));
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
-builder.Services.AddDbContext<StoreDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddDbContext<StoreDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Default"), npgsql => npgsql.CommandTimeout(15)));
 builder.Services.AddSingleton<CatalogReplicaBackoff>();
 builder.Services.AddScoped<CatalogReadRouter>();
 var redisHost = builder.Configuration["Redis:Host"];
@@ -75,7 +75,15 @@ if (webhookEnabled)
     builder.Services.AddHttpClient("payment", client => client.Timeout = TimeSpan.FromSeconds(10));
     builder.Services.AddTransient<IPaymentProvider>(sp => new MercadoPagoPaymentProvider(sp.GetRequiredService<IHttpClientFactory>().CreateClient("payment"), accessToken, webhookSecret, siteUrl));
 }
-builder.Services.Configure<ForwardedHeadersOptions>(options => { options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost; options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12)); });
+var forwardLimit = Math.Clamp(builder.Configuration.GetValue("ForwardedHeaders:ForwardLimit", 2), 1, 10);
+builder.Services.Configure<ForwardedHeadersOptions>(options => {
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    options.ForwardLimit = forwardLimit;
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("192.168.0.0"), 16));
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("fc00::"), 7));
+});
 var internalToken = builder.Configuration["InternalRequests:Token"];
 var internalTokenBytes = string.IsNullOrWhiteSpace(internalToken) ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(internalToken);
 var internalPermitLimit = Math.Clamp(builder.Configuration.GetValue("InternalRequests:PermitLimit", 1200), 120, 120000);
@@ -410,7 +418,7 @@ api.MapPost("/cart/items", async (HttpContext context, AddCartItem input, StoreD
     if (key.Length is < 16 or > 100 || !key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
         return Results.ValidationProblem(new Dictionary<string,string[]> { ["Idempotency-Key"] = ["Informe uma chave de operação válida."] });
     await using var transaction = await db.Database.BeginTransactionAsync(ct);
-    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({userId.Value.ToString()}))", ct);
+    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({userId.Value.ToString()}, 0))", ct);
     var prior = await db.CartOperations.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId && x.Key == key, ct);
     if (prior is not null)
         return prior.ProductId == input.ProductId && prior.Quantity == input.Quantity ? Results.NoContent() : Results.Conflict(new { message = "Chave já usada para outra operação." });
@@ -434,7 +442,7 @@ api.MapDelete("/cart/items/{itemId:guid}", async (Guid itemId, HttpContext conte
     var userId = CustomerId(context);
     if (userId is null) return Results.Unauthorized();
     await using var transaction = await db.Database.BeginTransactionAsync(ct);
-    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({userId.Value.ToString()}))", ct);
+    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({userId.Value.ToString()}, 0))", ct);
     var id = await db.Carts.Where(x => x.UserId == userId && x.ExpiresAt > DateTimeOffset.UtcNow).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
     if (id is null) return Results.NotFound();
     var item = await db.CartItems.FirstOrDefaultAsync(x => x.Id == itemId && x.CartId == id, ct);
@@ -447,7 +455,7 @@ api.MapPatch("/cart/items/{itemId:guid}", async (Guid itemId, HttpContext contex
     var userId = CustomerId(context);
     if (userId is null) return Results.Unauthorized();
     await using var transaction = await db.Database.BeginTransactionAsync(ct);
-    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({userId.Value.ToString()}))", ct);
+    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({userId.Value.ToString()}, 0))", ct);
     var id = await db.Carts.Where(x => x.UserId == userId && x.ExpiresAt > DateTimeOffset.UtcNow).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
     if (id is null) return Results.NotFound();
     var item = await db.CartItems.FirstOrDefaultAsync(x => x.Id == itemId && x.CartId == id, ct);

@@ -11,7 +11,7 @@ internal sealed class CatalogReplicaBackoff
     private long _healthyUntil;
     private int _consecutiveFailures;
     private string? _cachedConnection;
-    private DbContextOptions<StoreDbContext>? _cachedOptions;
+    private volatile DbContextOptions<StoreDbContext>? _cachedOptions;
     private readonly object _optionsLock = new();
 
     internal bool CanAttempt() => Environment.TickCount64 >= Interlocked.Read(ref _retryAfter);
@@ -39,7 +39,9 @@ internal sealed class CatalogReplicaBackoff
             if (_cachedOptions is not null && string.Equals(_cachedConnection, connectionString, StringComparison.Ordinal))
                 return _cachedOptions;
             _cachedConnection = connectionString;
-            _cachedOptions = new DbContextOptionsBuilder<StoreDbContext>().UseNpgsql(connectionString).Options;
+            _cachedOptions = new DbContextOptionsBuilder<StoreDbContext>()
+                .UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(5))
+                .Options;
             return _cachedOptions;
         }
     }
@@ -83,6 +85,7 @@ internal sealed class CatalogReadRouter(StoreDbContext primary, IConfiguration c
                     command.Parameters.Add(parameter);
                     if (await command.ExecuteScalarAsync(ct) is not true)
                     {
+                        backoff.MarkUnavailable();
                         logger.LogWarning("Réplica do catálogo fora do limite de lag; leitura no primary.");
                         return await read(primary);
                     }
@@ -90,17 +93,17 @@ internal sealed class CatalogReadRouter(StoreDbContext primary, IConfiguration c
                 }
                 return await read(replica);
             }
-            catch (PostgresException exception) when (exception.SqlState is "40001" or "57014" or "57P01" or "57P02" or "57P03")
+            catch (PostgresException exception)
             {
                 backoff.MarkUnavailable();
-                logger.LogWarning(exception, "Consulta da r?plica interrompida; leitura no primary.");
+                logger.LogWarning(exception, "Consulta da réplica falhou ({SqlState}); leitura no primary.", exception.SqlState);
             }
-            catch (NpgsqlException exception) when (exception is not PostgresException)
+            catch (NpgsqlException exception)
             {
                 backoff.MarkUnavailable();
                 logger.LogWarning(exception, "Réplica do catálogo indisponível; leitura no primary.");
             }
-            catch (InvalidOperationException exception) when (exception.InnerException is NpgsqlException and not PostgresException)
+            catch (InvalidOperationException exception) when (exception.InnerException is NpgsqlException)
             {
                 backoff.MarkUnavailable();
                 logger.LogWarning(exception, "Réplica do catálogo indisponível; leitura no primary.");

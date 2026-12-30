@@ -11,12 +11,16 @@ public sealed class Worker(IServiceScopeFactory scopes, PaymentNotificationQueue
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         while (!stoppingToken.IsCancellationRequested)
         {
-            try { if (queue.Enabled) await queue.ProcessNextAsync((id, ct) => ProcessBatchAsync(ct, id), stoppingToken); }
+            var handledFromQueue = false;
+            try { if (queue.Enabled) handledFromQueue = await queue.ProcessNextAsync((id, ct) => ProcessBatchAsync(ct, id), stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception exception) { logger.LogWarning(exception, "Fila indisponível; processando inbox pelo PostgreSQL."); }
-            try { await ProcessBatchAsync(stoppingToken); }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception exception) { logger.LogError(exception, "Falha ao consultar notificações de pagamento."); }
+            if (!handledFromQueue)
+            {
+                try { await ProcessBatchAsync(stoppingToken); }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+                catch (Exception exception) { logger.LogError(exception, "Falha ao consultar notificações de pagamento."); }
+            }
             if (!await timer.WaitForNextTickAsync(stoppingToken)) break;
         }
     }
@@ -62,13 +66,24 @@ public sealed class Worker(IServiceScopeFactory scopes, PaymentNotificationQueue
         }
     }
 
+    private const int MaxAttempts = 20;
+
     private static Task ScheduleRetryAsync(StoreDbContext db, Guid id, int attempts, string outcome, CancellationToken ct)
     {
-        var delay = TimeSpan.FromSeconds(Math.Min(300, 1 << Math.Min(attempts + 1, 8)));
+        var nextAttemptCount = attempts + 1;
+        if (nextAttemptCount >= MaxAttempts)
+        {
+            return db.PaymentNotifications.Where(x => x.Id == id && x.ProcessedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.ProcessedAt, DateTimeOffset.UtcNow)
+                    .SetProperty(x => x.LeaseUntil, (DateTimeOffset?)null)
+                    .SetProperty(x => x.Outcome, $"{outcome}:MaxAttemptsExceeded")
+                    .SetProperty(x => x.Attempts, nextAttemptCount), ct);
+        }
+        var delay = TimeSpan.FromSeconds(Math.Min(300, 1 << Math.Min(nextAttemptCount, 8)));
         return db.PaymentNotifications.Where(x => x.Id == id && x.ProcessedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseUntil, (DateTimeOffset?)null)
                 .SetProperty(x => x.NextAttemptAt, DateTimeOffset.UtcNow.Add(delay))
                 .SetProperty(x => x.Outcome, outcome)
-                .SetProperty(x => x.Attempts, x => x.Attempts + 1), ct);
+                .SetProperty(x => x.Attempts, nextAttemptCount), ct);
     }
 }

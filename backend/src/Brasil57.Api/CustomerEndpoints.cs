@@ -37,7 +37,7 @@ public static class CustomerEndpoints
             var address = NormalizeAddress(input); if (address is null) return Results.BadRequest(new { message = "Confira os dados do endereço." });
             address.UserId = user.Id;
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({user.Id.ToString()}))", ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({user.Id.ToString()}, 0))", ct);
             if (address.IsDefault) await db.CustomerAddresses.Where(x => x.UserId == user.Id && x.IsDefault).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDefault, false), ct);
             db.CustomerAddresses.Add(address); await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
             c.Response.Headers.CacheControl = "no-store";
@@ -48,7 +48,7 @@ public static class CustomerEndpoints
             var user = await users.GetUserAsync(c.User); if (user is null) return Results.Unauthorized();
             var updated = NormalizeAddress(input); if (updated is null) return Results.BadRequest(new { message = "Confira os dados do endereço." });
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({user.Id.ToString()}))", ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({user.Id.ToString()}, 0))", ct);
             var address = await db.CustomerAddresses.SingleOrDefaultAsync(x => x.Id == id && x.UserId == user.Id, ct); if (address is null) return Results.NotFound();
             if (updated.IsDefault) await db.CustomerAddresses.Where(x => x.UserId == user.Id && x.Id != id && x.IsDefault).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDefault, false), ct);
             address.Recipient = updated.Recipient; address.Cpf = updated.Cpf; address.Phone = updated.Phone; address.Cep = updated.Cep;
