@@ -104,6 +104,7 @@ if (args.Contains("--migrate", StringComparer.Ordinal))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+    db.Database.SetCommandTimeout(TimeSpan.FromMinutes(2));
     await db.Database.MigrateAsync();
     await CatalogSeed.EnsureDepartmentsAsync(db);
     await CatalogSeed.EnsureProductsAsync(db);

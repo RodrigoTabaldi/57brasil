@@ -66,6 +66,7 @@ public static class CatalogSeed
                         primaryImage.Url = imageUrl;
                         primaryImage.AltText = imageAlt;
                     }
+                    if (++processed % 250 == 0) await db.SaveChangesAsync(ct);
                 }
                 continue;
             }
