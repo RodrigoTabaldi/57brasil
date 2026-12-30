@@ -102,6 +102,25 @@ function renderMakeEmblem(slug) {
         <rect x="70" y="66" width="160" height="160" rx="24" fill="#0F172A" />
         <path d="M104,90 L196,90 L196,148 Q196,188 150,204 Q104,188 104,148 Z" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round" />
         <text x="150" y="160" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="42" font-weight="900" fill="#FFFFFF">P</text>`;
+    case "citroen":
+      return `
+        <rect x="70" y="66" width="160" height="160" rx="24" fill="#991B1B" />
+        <polyline points="108,140 150,104 192,140" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <polyline points="108,176 150,140 192,176" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />`;
+    case "jeep":
+      return `
+        <rect x="70" y="66" width="160" height="160" rx="24" fill="#14532D" />
+        <text x="150" y="160" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="42" font-weight="900" fill="#FFFFFF">Jeep</text>`;
+    case "mercedes-benz":
+      return `
+        <rect x="70" y="66" width="160" height="160" rx="24" fill="#111827" />
+        <circle cx="150" cy="146" r="54" fill="none" stroke="#E2E8F0" stroke-width="8" />
+        <path d="M150,94 L150,146 L104,174 M150,146 L196,174" stroke="#E2E8F0" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />`;
+    case "volvo":
+      return `
+        <rect x="70" y="66" width="160" height="160" rx="24" fill="#003057" />
+        <circle cx="144" cy="152" r="44" fill="none" stroke="#FFFFFF" stroke-width="9" />
+        <path d="M175,121 L202,94 M180,94 L202,94 L202,116" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />`;
     default:
       return `
         <rect x="70" y="66" width="160" height="160" rx="24" fill="#334155" />

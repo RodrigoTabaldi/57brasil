@@ -25,9 +25,9 @@ internal sealed class CatalogTaxonomyCache(IDistributedCache cache, ILogger<Cata
     private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
     private static readonly SemaphoreSlim[] LockStripes = Enumerable.Range(0, 256).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 
-    internal static string DiscoveryPageKey(string? q, string? group, string? brand, string? make, int page)
+    internal static string DiscoveryPageKey(string? q, string? group, string? brand, string? make, int page, string? side = null, string? sort = null)
     {
-        var raw = $"{q?.Trim().ToLowerInvariant() ?? ""}|{group?.Trim().ToLowerInvariant() ?? ""}|{brand?.Trim().ToLowerInvariant() ?? ""}|{make?.Trim().ToLowerInvariant() ?? ""}|{page}";
+        var raw = $"{q?.Trim().ToLowerInvariant() ?? ""}|{group?.Trim().ToLowerInvariant() ?? ""}|{brand?.Trim().ToLowerInvariant() ?? ""}|{make?.Trim().ToLowerInvariant() ?? ""}|{side?.Trim().ToLowerInvariant() ?? ""}|{sort?.Trim().ToLowerInvariant() ?? ""}|{page}";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
         return $"catalog:discovery-page:v2:{hash}";
     }

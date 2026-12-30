@@ -122,27 +122,33 @@ app.MapGet("/health/ready", async (StoreDbContext db, CancellationToken ct) => {
 app.MapAdmin();
 app.MapCustomers(app.Configuration);
 var api = app.MapGroup("/api/v1");
-api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, CatalogReadRouter router, CatalogTaxonomyCache cache, string? q, string? group, string? brand, string? make, string? vehicleType, int? page, CancellationToken ct) => {
-    if (q?.Length is > 120 || group?.Length is > 120 || brand?.Length is > 140 || make?.Length is > 80) return Results.BadRequest();
+api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, CatalogReadRouter router, CatalogTaxonomyCache cache, string? q, string? group, string? category, string? brand, string? make, string? vehicleType, string? side, string? sort, int? page, CancellationToken ct) => {
+    var effectiveGroup = !string.IsNullOrWhiteSpace(group) ? group : category;
+    if (q?.Length is > 120 || effectiveGroup?.Length is > 120 || brand?.Length is > 140 || make?.Length is > 80) return Results.BadRequest();
     if (vehicleType is not (null or "carro" or "moto" or "caminhao")) return Results.BadRequest();
+    if (side is not (null or "" or "direito" or "esquerdo" or "kit")) return Results.BadRequest();
     var currentPage = Math.Clamp(page ?? 1, 1, 10000);
     async Task<CatalogDiscoveryPage> ReadCatalog(StoreDbContext db) {
     var query = db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5));
     if (!string.IsNullOrWhiteSpace(q)) { var pattern = CatalogQueries.ContainsPattern(q); query = query.Where(x => EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Sku, pattern, "\\") || EF.Functions.ILike(x.Brand.Name, pattern, "\\") || (x.VehicleMake != null && EF.Functions.ILike(x.VehicleMake, pattern, "\\")) || (x.ManufacturerCode != null && EF.Functions.ILike(x.ManufacturerCode, pattern, "\\"))); }
-    if (group == "suspensao-e-direcao") query = query.Where(x => x.Category.Slug == group || x.Category.Slug == "suspensao" || x.Category.Slug == "direcao" || (x.Category.Parent != null && (x.Category.Parent.Slug == group || x.Category.Parent.Slug == "suspensao" || x.Category.Parent.Slug == "direcao")));
-    else if (group == "pneus-e-rodas") query = query.Where(x => x.Category.Slug == group || x.Category.Slug == "pneus" || (x.Category.Parent != null && (x.Category.Parent.Slug == group || x.Category.Parent.Slug == "pneus")));
-    else if (!string.IsNullOrWhiteSpace(group)) query = query.Where(x => x.Category.Slug == group || (x.Category.Parent != null && x.Category.Parent.Slug == group));
+    if (effectiveGroup == "suspensao-e-direcao") query = query.Where(x => x.Category.Slug == effectiveGroup || x.Category.Slug == "suspensao" || x.Category.Slug == "direcao" || (x.Category.Parent != null && (x.Category.Parent.Slug == effectiveGroup || x.Category.Parent.Slug == "suspensao" || x.Category.Parent.Slug == "direcao")));
+    else if (effectiveGroup == "pneus-e-rodas") query = query.Where(x => x.Category.Slug == effectiveGroup || x.Category.Slug == "pneus" || (x.Category.Parent != null && (x.Category.Parent.Slug == effectiveGroup || x.Category.Parent.Slug == "pneus")));
+    else if (!string.IsNullOrWhiteSpace(effectiveGroup)) query = query.Where(x => x.Category.Slug == effectiveGroup || (x.Category.Parent != null && x.Category.Parent.Slug == effectiveGroup));
     if (!string.IsNullOrWhiteSpace(brand)) query = query.Where(x => x.Brand.Slug == brand);
     if (!string.IsNullOrWhiteSpace(make)) query = query.Where(x => x.VehicleMakeSlug == make);
+    if (side == "direito") query = query.Where(x => EF.Functions.ILike(x.Name, "%Lado Direito%", "\\") || EF.Functions.ILike(x.Name, "%Direita%", "\\"));
+    else if (side == "esquerdo") query = query.Where(x => EF.Functions.ILike(x.Name, "%Lado Esquerdo%", "\\") || EF.Functions.ILike(x.Name, "%Esquerda%", "\\"));
+    else if (side == "kit") query = query.Where(x => EF.Functions.ILike(x.Name, "%Kit%", "\\") || EF.Functions.ILike(x.Name, "%Par %", "\\"));
     if (vehicleType is not null) query = query.Where(x => x.CompatibilitySourceReference != null && x.CompatibilitySourceReference.Trim().Length >= 5 && x.VehicleFamilies.Contains(vehicleType));
     var total = await query.CountAsync(ct);
     if ((currentPage - 1) * 24 >= total) return new CatalogDiscoveryPage([], total, currentPage, 24, vehicleType);
-    var items = await query.OrderBy(x => x.Name).ThenBy(x => x.Sku).Skip((currentPage - 1) * 24).Take(24).Select(x => new CatalogDiscoveryItem(x.Id, x.Name, x.Slug, x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, x.Category.Name, x.Category.Slug, x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), x.Brand.Name)).ToListAsync(ct);
+    var ordered = sort == "sku" ? query.OrderBy(x => x.Sku) : query.OrderBy(x => x.Name).ThenBy(x => x.Sku);
+    var items = await ordered.Skip((currentPage - 1) * 24).Take(24).Select(x => new CatalogDiscoveryItem(x.Id, x.Name, x.Slug, x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, x.Category.Name, x.Category.Slug, x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), x.Brand.Name)).ToListAsync(ct);
     return new CatalogDiscoveryPage(items, total, currentPage, 24, vehicleType);
     }
     // Compatibility claims require current verified data.
     if (vehicleType is not null) return Results.Ok(await ReadCatalog(primary));
-    var cacheKey = CatalogTaxonomyCache.DiscoveryPageKey(q, group, brand, make, currentPage);
+    var cacheKey = CatalogTaxonomyCache.DiscoveryPageKey(q, effectiveGroup, brand, make, currentPage, side, sort);
     return Results.Ok(await cache.GetOrLoadAsync(cacheKey, () => router.ReadAsync(ReadCatalog, ct), ct, TimeSpan.FromSeconds(5)));
 });
 api.MapGet("/catalog-items/groups", async (CatalogReadRouter router, CatalogTaxonomyCache cache, CancellationToken ct) =>
@@ -186,8 +192,9 @@ api.MapGet("/part-types", async Task<IResult> (StoreDbContext db, string? q, str
     if (!string.IsNullOrWhiteSpace(q))
     {
         var term = q.Trim();
+        var pattern = CatalogQueries.ContainsPattern(term);
         var normalized = PartTypeSeed.Slug(term);
-        query = query.Where(x => EF.Functions.ILike(x.Name, $"%{term}%") || EF.Functions.ILike(x.Group, $"%{term}%") ||
+        query = query.Where(x => EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Group, pattern, "\\") ||
             (normalized != "" && (x.Slug.Contains(normalized) || x.GroupSlug.Contains(normalized))));
     }
     if (!string.IsNullOrWhiteSpace(group)) query = query.Where(x => x.GroupSlug == group);

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-30T19:23:29.967Z",
-  "totalProducts": 621,
-  "totalVariants": 83,
-  "totalBytes": 15269606,
+  "generatedAt": "2026-12-30T19:37:22.726Z",
+  "totalProducts": 1711,
+  "totalVariants": 207,
+  "totalBytes": 39713194,
   "needsUpgrade": {},
   "items": [
     {
@@ -833,6 +833,1246 @@
       "sourceSize": "800x800",
       "outputSize": "1920x1920",
       "bytes": 175744,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-agile--chevrolet.webp",
+      "source": "/products/farol-chevrolet-agile.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 13,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 263202,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-amarok--volkswagen.webp",
+      "source": "/products/farol-volkswagen-amarok.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 4,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 229616,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-argo--fiat.webp",
+      "source": "/products/farol-fiat-argo.jpg",
+      "vehicleMake": "Fiat",
+      "products": 8,
+      "sourceSize": "1350x1350",
+      "outputSize": "1920x1920",
+      "bytes": 160014,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-astra--chevrolet.webp",
+      "source": "/products/farol-chevrolet-astra.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 6,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 268502,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-amarok--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-amarok.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 7,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 199538,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-fiat-argo--fiat.webp",
+      "source": "/products/farol-aux-fiat-argo.jpg",
+      "vehicleMake": "Fiat",
+      "products": 5,
+      "sourceSize": "1350x1350",
+      "outputSize": "1920x1920",
+      "bytes": 160014,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-astra--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-astra.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 3,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 340028,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-celta--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-celta.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 7,
+      "sourceSize": "640x640",
+      "outputSize": "1920x1920",
+      "bytes": 56120,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-honda-civic--honda.webp",
+      "source": "/products/farol-aux-honda-civic.jpg",
+      "vehicleMake": "Honda",
+      "products": 13,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 129150,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-classic--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-classic.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 3,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 116700,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-cobalt--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-cobalt.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 1,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 188008,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-toyota-corolla--toyota.webp",
+      "source": "/products/farol-aux-toyota-corolla.jpg",
+      "vehicleMake": "Toyota",
+      "products": 17,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 172674,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-corsa--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-corsa.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 6,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 116700,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-hyundai-creta--hyundai.webp",
+      "source": "/products/farol-aux-hyundai-creta.jpg",
+      "vehicleMake": "Hyundai",
+      "products": 2,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 285492,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-crossfox--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-crossfox.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 1,
+      "sourceSize": "640x640",
+      "outputSize": "1920x1920",
+      "bytes": 113274,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-cruze--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-cruze.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 2,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 260034,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-renault-duster--renault.webp",
+      "source": "/products/farol-aux-renault-duster.jpg",
+      "vehicleMake": "Renault",
+      "products": 1,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 159634,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-ford-ecosport--ford.webp",
+      "source": "/products/farol-aux-ford-ecosport.jpg",
+      "vehicleMake": "Ford",
+      "products": 8,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 223004,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-ford-escort--ford.webp",
+      "source": "/products/farol-aux-ford-escort.jpg",
+      "vehicleMake": "Ford",
+      "products": 4,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 128024,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-toyota-etios--toyota.webp",
+      "source": "/products/farol-aux-toyota-etios.jpg",
+      "vehicleMake": "Toyota",
+      "products": 3,
+      "sourceSize": "640x640",
+      "outputSize": "1920x1920",
+      "bytes": 136654,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-ford-fiesta--ford.webp",
+      "source": "/products/farol-aux-ford-fiesta.jpg",
+      "vehicleMake": "Ford",
+      "products": 11,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 193476,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-ford-focus--ford.webp",
+      "source": "/products/farol-aux-ford-focus.jpg",
+      "vehicleMake": "Ford",
+      "products": 2,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 104844,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-fox--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-fox.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 3,
+      "sourceSize": "1080x1080",
+      "outputSize": "1920x1920",
+      "bytes": 182414,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-nissan-frontier--nissan.webp",
+      "source": "/products/farol-aux-nissan-frontier.jpg",
+      "vehicleMake": "Nissan",
+      "products": 5,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 195858,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-gol--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-gol.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 35,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 125428,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-golf--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-golf.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 2,
+      "sourceSize": "1100x1100",
+      "outputSize": "1920x1920",
+      "bytes": 223448,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-hyundai-hb20--hyundai.webp",
+      "source": "/products/farol-aux-hyundai-hb20.jpg",
+      "vehicleMake": "Hyundai",
+      "products": 8,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 91854,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-toyota-hilux--toyota.webp",
+      "source": "/products/farol-aux-toyota-hilux.jpg",
+      "vehicleMake": "Toyota",
+      "products": 11,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 243602,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-honda-city--honda.webp",
+      "source": "/products/farol-aux-honda-city.jpg",
+      "vehicleMake": "Honda",
+      "products": 1,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 137706,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-honda-hr-v--honda.webp",
+      "source": "/products/farol-aux-honda-hr-v.jpg",
+      "vehicleMake": "Honda",
+      "products": 2,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 149640,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-jetta--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-jetta.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 2,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 187766,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-ford-ka--ford.webp",
+      "source": "/products/farol-aux-ford-ka.jpg",
+      "vehicleMake": "Ford",
+      "products": 2,
+      "sourceSize": "1350x1350",
+      "outputSize": "1920x1920",
+      "bytes": 160246,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-kadett--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-kadett.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 4,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 220744,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-logus--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-logus.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 2,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 161136,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-montana--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-montana.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 1,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 124668,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-monza--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-monza.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 5,
+      "sourceSize": "1350x1350",
+      "outputSize": "1920x1920",
+      "bytes": 251174,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-nivus--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-nivus.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 1,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 228416,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-onix--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-onix.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 8,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 188008,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-fiat-palio--fiat.webp",
+      "source": "/products/farol-aux-fiat-palio.jpg",
+      "vehicleMake": "Fiat",
+      "products": 15,
+      "sourceSize": "1080x1080",
+      "outputSize": "1920x1920",
+      "bytes": 143700,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-polo--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-polo.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 5,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 172046,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-prisma--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-prisma.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 1,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 188008,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-ford-ranger--ford.webp",
+      "source": "/products/farol-aux-ford-ranger.jpg",
+      "vehicleMake": "Ford",
+      "products": 9,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 192218,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-renault-clio--renault.webp",
+      "source": "/products/farol-aux-renault-clio.jpg",
+      "vehicleMake": "Renault",
+      "products": 1,
+      "sourceSize": "1250x999",
+      "outputSize": "1920x1920",
+      "bytes": 179784,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-jeep-renegade--jeep.webp",
+      "source": "/products/farol-aux-jeep-renegade.jpg",
+      "vehicleMake": "Jeep",
+      "products": 2,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 134858,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-s10--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-s10.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 17,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 188008,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-renault-sandero--renault.webp",
+      "source": "/products/farol-aux-renault-sandero.jpg",
+      "vehicleMake": "Renault",
+      "products": 4,
+      "sourceSize": "1350x1350",
+      "outputSize": "1920x1920",
+      "bytes": 162948,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-santana--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-santana.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 5,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 176060,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-saveiro--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-saveiro.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 7,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 125428,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-fiat-strada--fiat.webp",
+      "source": "/products/farol-aux-fiat-strada.jpg",
+      "vehicleMake": "Fiat",
+      "products": 5,
+      "sourceSize": "1080x1080",
+      "outputSize": "1920x1920",
+      "bytes": 143700,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-fiat-toro--fiat.webp",
+      "source": "/products/farol-aux-fiat-toro.jpg",
+      "vehicleMake": "Fiat",
+      "products": 3,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 237994,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-mitsubishi-triton--mitsubishi.webp",
+      "source": "/products/farol-aux-mitsubishi-triton.jpg",
+      "vehicleMake": "Mitsubishi",
+      "products": 4,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 265618,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-universal-universal--universal.webp",
+      "source": "/products/farol-aux-universal-universal.jpg",
+      "vehicleMake": "Universal",
+      "products": 15,
+      "sourceSize": "640x640",
+      "outputSize": "1920x1920",
+      "bytes": 152736,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-fiat-premio--fiat.webp",
+      "source": "/products/farol-aux-fiat-premio.jpg",
+      "vehicleMake": "Fiat",
+      "products": 1,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 232284,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-fiat-uno--fiat.webp",
+      "source": "/products/farol-aux-fiat-uno.jpg",
+      "vehicleMake": "Fiat",
+      "products": 7,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 232284,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-up--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-up.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 2,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 214058,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-chevrolet-vectra--chevrolet.webp",
+      "source": "/products/farol-aux-chevrolet-vectra.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 9,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 107336,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-aux-volkswagen-virtus--volkswagen.webp",
+      "source": "/products/farol-aux-volkswagen-virtus.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 5,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 121134,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-brasilia--volkswagen.webp",
+      "source": "/products/farol-volkswagen-brasilia.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 1,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 229314,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-cargo--ford.webp",
+      "source": "/products/farol-ford-cargo.jpg",
+      "vehicleMake": "Ford",
+      "products": 1,
+      "sourceSize": "640x640",
+      "outputSize": "1920x1920",
+      "bytes": 149974,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-celta--chevrolet.webp",
+      "source": "/products/farol-chevrolet-celta.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 15,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 295862,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-chevette--chevrolet.webp",
+      "source": "/products/farol-chevrolet-chevette.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 6,
+      "sourceSize": "1080x1080",
+      "outputSize": "1920x1920",
+      "bytes": 221262,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-citroen-c3--citroen.webp",
+      "source": "/products/farol-citroen-c3.jpg",
+      "vehicleMake": "Citroën",
+      "products": 2,
+      "sourceSize": "1080x1080",
+      "outputSize": "1920x1920",
+      "bytes": 217816,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-honda-civic--honda.webp",
+      "source": "/products/farol-honda-civic.jpg",
+      "vehicleMake": "Honda",
+      "products": 3,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 95344,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-classic--chevrolet.webp",
+      "source": "/products/farol-chevrolet-classic.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 4,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 116700,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-renault-clio--renault.webp",
+      "source": "/products/farol-renault-clio.jpg",
+      "vehicleMake": "Renault",
+      "products": 4,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 292880,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-cobalt--chevrolet.webp",
+      "source": "/products/farol-chevrolet-cobalt.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 4,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 188008,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-jeep-compass--jeep.webp",
+      "source": "/products/farol-jeep-compass.jpg",
+      "vehicleMake": "Jeep",
+      "products": 2,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 178510,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-corcel--ford.webp",
+      "source": "/products/farol-ford-corcel.jpg",
+      "vehicleMake": "Ford",
+      "products": 4,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 222540,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-toyota-corolla--toyota.webp",
+      "source": "/products/farol-toyota-corolla.jpg",
+      "vehicleMake": "Toyota",
+      "products": 16,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 239584,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-corsa--chevrolet.webp",
+      "source": "/products/farol-chevrolet-corsa.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 28,
+      "sourceSize": "800x800",
+      "outputSize": "1920x1920",
+      "bytes": 267518,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-hyundai-creta--hyundai.webp",
+      "source": "/products/farol-hyundai-creta.jpg",
+      "vehicleMake": "Hyundai",
+      "products": 1,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 290880,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-cruze--chevrolet.webp",
+      "source": "/products/farol-chevrolet-cruze.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 1,
+      "sourceSize": "600x600",
+      "outputSize": "1920x1920",
+      "bytes": 242994,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-d20--chevrolet.webp",
+      "source": "/products/farol-chevrolet-d20.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 7,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 188008,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-pampa--ford.webp",
+      "source": "/products/farol-ford-pampa.jpg",
+      "vehicleMake": "Ford",
+      "products": 4,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 222540,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-doblo--fiat.webp",
+      "source": "/products/farol-fiat-doblo.jpg",
+      "vehicleMake": "Fiat",
+      "products": 2,
+      "sourceSize": "1064x1082",
+      "outputSize": "1920x1920",
+      "bytes": 355756,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-renault-duster--renault.webp",
+      "source": "/products/farol-renault-duster.jpg",
+      "vehicleMake": "Renault",
+      "products": 13,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 247468,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-ecosport--ford.webp",
+      "source": "/products/farol-ford-ecosport.jpg",
+      "vehicleMake": "Ford",
+      "products": 8,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 223004,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-escort--ford.webp",
+      "source": "/products/farol-ford-escort.jpg",
+      "vehicleMake": "Ford",
+      "products": 10,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 179584,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-toyota-etios--toyota.webp",
+      "source": "/products/farol-toyota-etios.jpg",
+      "vehicleMake": "Toyota",
+      "products": 6,
+      "sourceSize": "1200x1200",
+      "outputSize": "1920x1920",
+      "bytes": 131664,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-panorama--fiat.webp",
+      "source": "/products/farol-fiat-panorama.jpg",
+      "vehicleMake": "Fiat",
+      "products": 2,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 119260,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-f1000--ford.webp",
+      "source": "/products/farol-ford-f1000.jpg",
+      "vehicleMake": "Ford",
+      "products": 12,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 159792,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-f250--ford.webp",
+      "source": "/products/farol-ford-f250.jpg",
+      "vehicleMake": "Ford",
+      "products": 10,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 352034,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-fiesta--ford.webp",
+      "source": "/products/farol-ford-fiesta.jpg",
+      "vehicleMake": "Ford",
+      "products": 24,
+      "sourceSize": "1200x1200",
+      "outputSize": "1920x1920",
+      "bytes": 216746,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-fox--volkswagen.webp",
+      "source": "/products/farol-volkswagen-fox.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 23,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 254728,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-nissan-frontier--nissan.webp",
+      "source": "/products/farol-nissan-frontier.jpg",
+      "vehicleMake": "Nissan",
+      "products": 3,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 195858,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-fusca--volkswagen.webp",
+      "source": "/products/farol-volkswagen-fusca.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 3,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 238636,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-gol--volkswagen.webp",
+      "source": "/products/farol-volkswagen-gol.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 106,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 230462,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-onix--chevrolet.webp",
+      "source": "/products/farol-chevrolet-onix.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 24,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 188008,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-golf--volkswagen.webp",
+      "source": "/products/farol-volkswagen-golf.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 12,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 172046,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-grand-siena--fiat.webp",
+      "source": "/products/farol-fiat-grand-siena.jpg",
+      "vehicleMake": "Fiat",
+      "products": 3,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 202686,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-hyundai-hb20--hyundai.webp",
+      "source": "/products/farol-hyundai-hb20.jpg",
+      "vehicleMake": "Hyundai",
+      "products": 15,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 91854,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-toyota-hilux--toyota.webp",
+      "source": "/products/farol-toyota-hilux.jpg",
+      "vehicleMake": "Toyota",
+      "products": 34,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 285094,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-idea--fiat.webp",
+      "source": "/products/farol-fiat-idea.jpg",
+      "vehicleMake": "Fiat",
+      "products": 2,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 214416,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-renault-kwid--renault.webp",
+      "source": "/products/farol-renault-kwid.jpg",
+      "vehicleMake": "Renault",
+      "products": 6,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 193682,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-ka--ford.webp",
+      "source": "/products/farol-ford-ka.jpg",
+      "vehicleMake": "Ford",
+      "products": 21,
+      "sourceSize": "1350x1350",
+      "outputSize": "1920x1920",
+      "bytes": 160246,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-kadett--chevrolet.webp",
+      "source": "/products/farol-chevrolet-kadett.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 4,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 236154,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-mitsubishi-l200--mitsubishi.webp",
+      "source": "/products/farol-mitsubishi-l200.jpg",
+      "vehicleMake": "Mitsubishi",
+      "products": 12,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 199080,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-renault-logan--renault.webp",
+      "source": "/products/farol-renault-logan.jpg",
+      "vehicleMake": "Renault",
+      "products": 3,
+      "sourceSize": "1200x1200",
+      "outputSize": "1920x1920",
+      "bytes": 334466,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-mercedes-benz-1113--mercedes-benz.webp",
+      "source": "/products/farol-mercedes-benz-1113.jpg",
+      "vehicleMake": "Mercedes-Benz",
+      "products": 1,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 267984,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-mobi--fiat.webp",
+      "source": "/products/farol-fiat-mobi.jpg",
+      "vehicleMake": "Fiat",
+      "products": 5,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 189994,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-monza--chevrolet.webp",
+      "source": "/products/farol-chevrolet-monza.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 14,
+      "sourceSize": "1350x1350",
+      "outputSize": "1920x1920",
+      "bytes": 251174,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-omega--chevrolet.webp",
+      "source": "/products/farol-chevrolet-omega.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 2,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 170794,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-opala--chevrolet.webp",
+      "source": "/products/farol-chevrolet-opala.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 4,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 312064,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-palio--fiat.webp",
+      "source": "/products/farol-fiat-palio.jpg",
+      "vehicleMake": "Fiat",
+      "products": 68,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 234108,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-polo--volkswagen.webp",
+      "source": "/products/farol-volkswagen-polo.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 11,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 172046,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-punto--fiat.webp",
+      "source": "/products/farol-fiat-punto.jpg",
+      "vehicleMake": "Fiat",
+      "products": 2,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 129078,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-ranger--ford.webp",
+      "source": "/products/farol-ford-ranger.jpg",
+      "vehicleMake": "Ford",
+      "products": 20,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 177674,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-universal-universal--universal.webp",
+      "source": "/products/farol-universal-universal.jpg",
+      "vehicleMake": "Universal",
+      "products": 10,
+      "sourceSize": "640x640",
+      "outputSize": "1920x1920",
+      "bytes": 152736,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-s10--chevrolet.webp",
+      "source": "/products/farol-chevrolet-s10.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 35,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 188008,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-renault-sandero--renault.webp",
+      "source": "/products/farol-renault-sandero.jpg",
+      "vehicleMake": "Renault",
+      "products": 7,
+      "sourceSize": "1350x1350",
+      "outputSize": "1920x1920",
+      "bytes": 162948,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-santana--volkswagen.webp",
+      "source": "/products/farol-volkswagen-santana.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 20,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 194908,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-saveiro--volkswagen.webp",
+      "source": "/products/farol-volkswagen-saveiro.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 4,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 230462,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-silverado--chevrolet.webp",
+      "source": "/products/farol-chevrolet-silverado.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 4,
+      "sourceSize": "640x640",
+      "outputSize": "1920x1920",
+      "bytes": 149362,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-mercedes-benz-sprinter--mercedes-benz.webp",
+      "source": "/products/farol-mercedes-benz-sprinter.jpg",
+      "vehicleMake": "Mercedes-Benz",
+      "products": 1,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 185584,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-strada--fiat.webp",
+      "source": "/products/farol-fiat-strada.jpg",
+      "vehicleMake": "Fiat",
+      "products": 8,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 234108,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-tempra--fiat.webp",
+      "source": "/products/farol-fiat-tempra.jpg",
+      "vehicleMake": "Fiat",
+      "products": 6,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 125866,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-tipo--fiat.webp",
+      "source": "/products/farol-fiat-tipo.jpg",
+      "vehicleMake": "Fiat",
+      "products": 2,
+      "sourceSize": "640x640",
+      "outputSize": "1920x1920",
+      "bytes": 251798,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-toro--fiat.webp",
+      "source": "/products/farol-fiat-toro.jpg",
+      "vehicleMake": "Fiat",
+      "products": 6,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 237994,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-fiat-uno--fiat.webp",
+      "source": "/products/farol-fiat-uno.jpg",
+      "vehicleMake": "Fiat",
+      "products": 40,
+      "sourceSize": "640x640",
+      "outputSize": "1920x1920",
+      "bytes": 151624,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volkswagen-up--volkswagen.webp",
+      "source": "/products/farol-volkswagen-up.jpg",
+      "vehicleMake": "Volkswagen",
+      "products": 8,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 251484,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-vectra--chevrolet.webp",
+      "source": "/products/farol-chevrolet-vectra.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 6,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 189430,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-ford-versailles--ford.webp",
+      "source": "/products/farol-ford-versailles.jpg",
+      "vehicleMake": "Ford",
+      "products": 6,
+      "sourceSize": "1000x1000",
+      "outputSize": "1920x1920",
+      "bytes": 223204,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-volvo-nl--volvo.webp",
+      "source": "/products/farol-volvo-nl.jpg",
+      "vehicleMake": "Volvo",
+      "products": 1,
+      "sourceSize": "1280x1280",
+      "outputSize": "1920x1920",
+      "bytes": 179658,
+      "flag": null
+    },
+    {
+      "file": "/products/v3/farol-chevrolet-zafira--chevrolet.webp",
+      "source": "/products/farol-chevrolet-zafira.jpg",
+      "vehicleMake": "Chevrolet",
+      "products": 2,
+      "sourceSize": "1250x1000",
+      "outputSize": "1920x1920",
+      "bytes": 340028,
       "flag": null
     }
   ]

@@ -34,10 +34,10 @@ internal static class CatalogQueries
         if (!string.IsNullOrWhiteSpace(category)) query = query.Where(x => x.Category.Slug == category || (x.Category.Parent != null && x.Category.Parent.Slug == category));
         if (!string.IsNullOrWhiteSpace(vehicleType))
         {
-            query = query.Where(x => x.VehicleFamilies.Contains(vehicleType));
+            query = query.Where(x => x.CompatibilitySourceReference != null && x.CompatibilitySourceReference.Trim().Length >= 5 && x.VehicleFamilies.Contains(vehicleType));
         }
         if (!string.IsNullOrWhiteSpace(brand)) query = query.Where(x => x.Brand.Slug == brand);
-        if (vehicleVersion is not null) query = query.Where(x => x.CompatibilitySourceReference != null && db.ProductApplications.Any(a => a.ProductId == x.Id && a.VehicleVersionId == vehicleVersion && (year == null || (a.StartYear <= year && a.EndYear >= year))));
+        if (vehicleVersion is not null) query = query.Where(x => x.CompatibilitySourceReference != null && x.CompatibilitySourceReference.Trim().Length >= 5 && db.ProductApplications.Any(a => a.ProductId == x.Id && a.VehicleVersionId == vehicleVersion && (year == null || (a.StartYear <= year && a.EndYear >= year))));
         if (minPrice is not null) query = query.Where(x => x.Price >= minPrice);
         if (maxPrice is not null) query = query.Where(x => x.Price <= maxPrice);
         return query;
