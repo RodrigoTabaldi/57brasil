@@ -24,32 +24,53 @@ public sealed class CustomerOrderService(StoreDbContext db, IShippingProvider sh
         serviceId = serviceId.Trim();
         var request = reviewedItems is null && reviewedShippingPrice is null ? JsonSerializer.Serialize(new { userId, address, serviceId }) : JsonSerializer.Serialize(new { userId, address, serviceId, reviewedItems, reviewedShippingPrice });
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request)));
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({userId.ToString()}))", ct);
-        var prior = await db.Orders.AsNoTracking().Where(x => x.IdempotencyKey == key).Select(x => new { x.Id, x.RequestHash }).FirstOrDefaultAsync(ct);
-        if (prior is not null) return prior.RequestHash == hash ? new(ReserveOrderOutcome.Replayed, prior.Id) : new(ReserveOrderOutcome.Conflict, null);
+
+        // Fase 1: validações e cotação externa de frete fora da transação para não prender conexões/locks do banco.
+        var priorPre = await db.Orders.AsNoTracking().Where(x => x.IdempotencyKey == key).Select(x => new { x.Id, x.RequestHash }).FirstOrDefaultAsync(ct);
+        if (priorPre is not null) return priorPre.RequestHash == hash ? new(ReserveOrderOutcome.Replayed, priorPre.Id) : new(ReserveOrderOutcome.Conflict, null);
         var user = await db.Users.AsNoTracking().Where(x => x.Id == userId).Select(x => new { x.FullName, x.Email, x.PhoneNumber }).SingleOrDefaultAsync(ct);
         if (user is null || !Text(user.FullName, 160) || !Text(user.PhoneNumber, 30) || !MailAddress.TryCreate(user.Email, out var email) || email.Address != user.Email || user.Email!.Length > 254)
             throw new ArgumentException("Dados da conta incompletos.");
-        var cart = await db.Carts.Include(x => x.Items).SingleOrDefaultAsync(x => x.UserId == userId && x.ExpiresAt > DateTimeOffset.UtcNow, ct);
-        if (cart is null || cart.Items.Count == 0) return new(ReserveOrderOutcome.EmptyCart, null);
-        if (reviewedItems is not null && (reviewedItems.Count != cart.Items.Count || reviewedItems.Select(x => x.ProductId).Distinct().Count() != reviewedItems.Count ||
-            cart.Items.Any(i => !reviewedItems.Any(r => r.ProductId == i.ProductId && r.Quantity == i.Quantity && r.UnitPrice == i.ReviewedUnitPrice))))
+        var cartPre = await db.Carts.AsNoTracking().Include(x => x.Items).SingleOrDefaultAsync(x => x.UserId == userId && x.ExpiresAt > DateTimeOffset.UtcNow, ct);
+        if (cartPre is null || cartPre.Items.Count == 0) return new(ReserveOrderOutcome.EmptyCart, null);
+        if (reviewedItems is not null && !CartMatchesReview(cartPre.Items, reviewedItems))
             return new(ReserveOrderOutcome.Conflict, null);
-        // Lock product records until commit so the quote and snapshot use the same database values.
-        foreach (var id in cart.Items.Select(x => x.ProductId).Order())
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"Products\" WHERE \"Id\" = {id} FOR SHARE", ct);
-        var ids = cart.Items.Select(x => x.ProductId).ToArray();
-        var products = await db.Products.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-        if (products.Count != ids.Length || cart.Items.Any(i => !products.TryGetValue(i.ProductId, out var p) || !p.Published || p.Inactive || i.ReviewedUnitPrice != p.Price || p.Price <= 0 || !ProductPublicationPolicy.ValidReference(p.PriceSourceReference) || i.Quantity is < 1 or > 99 || p.WidthCm is null or <= 0 || p.HeightCm is null or <= 0 || p.LengthCm is null or <= 0 || p.WeightKg is null or <= 0))
+        var preIds = cartPre.Items.Select(x => x.ProductId).Order().ToArray();
+        var preProducts = await db.Products.AsNoTracking().Where(x => preIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        if (!ProductsValidForCart(cartPre.Items, preProducts))
             return new(ReserveOrderOutcome.Conflict, null);
-        var shippingProducts = cart.Items.Select(i => { var p = products[i.ProductId]; return new ShippingProduct(p.Sku, p.WidthCm!.Value, p.HeightCm!.Value, p.LengthCm!.Value, p.WeightKg!.Value, p.Price, i.Quantity); }).ToArray();
+        var shippingProducts = cartPre.Items.Select(i => { var p = preProducts[i.ProductId]; return new ShippingProduct(p.Sku, p.WidthCm!.Value, p.HeightCm!.Value, p.LengthCm!.Value, p.WeightKg!.Value, p.Price, i.Quantity); }).ToArray();
         var options = await shipping.QuoteAsync(address.Cep, shippingProducts, ct);
         var matches = options.Where(x => x.ServiceId == serviceId).ToArray();
         if (matches.Length != 1 || !Text(matches[0].Name, 200) || matches[0].Price < 0 || matches[0].Price > 9999999999.99m || decimal.Round(matches[0].Price, 2) != matches[0].Price || matches[0].DeliveryDays < 0)
             return new(ReserveOrderOutcome.Conflict, null);
         var selected = matches[0];
         if (reviewedShippingPrice is not null && selected.Price != reviewedShippingPrice) return new(ReserveOrderOutcome.Conflict, null);
+
+        // Fase 2: transação curta apenas para lock, revalidação de consistência e persistência atômica.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({userId.ToString()}, 0))", ct);
+        var prior = await db.Orders.AsNoTracking().Where(x => x.IdempotencyKey == key).Select(x => new { x.Id, x.RequestHash }).FirstOrDefaultAsync(ct);
+        if (prior is not null) return prior.RequestHash == hash ? new(ReserveOrderOutcome.Replayed, prior.Id) : new(ReserveOrderOutcome.Conflict, null);
+        var cart = await db.Carts.Include(x => x.Items).SingleOrDefaultAsync(x => x.UserId == userId && x.ExpiresAt > DateTimeOffset.UtcNow, ct);
+        if (cart is null || cart.Items.Count == 0) return new(ReserveOrderOutcome.EmptyCart, null);
+        if (reviewedItems is not null && !CartMatchesReview(cart.Items, reviewedItems))
+            return new(ReserveOrderOutcome.Conflict, null);
+        var ids = cart.Items.Select(x => x.ProductId).Order().ToArray();
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"Products\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR SHARE", ct);
+        var products = await db.Products.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        if (!ProductsValidForCart(cart.Items, products))
+            return new(ReserveOrderOutcome.Conflict, null);
+        // Garante que preço/dimensões usados na cotação externa não mudaram antes do commit.
+        if (cart.Items.Count != cartPre.Items.Count || cart.Items.Any(i =>
+            !preProducts.TryGetValue(i.ProductId, out var pre) ||
+            !cartPre.Items.Any(ci => ci.ProductId == i.ProductId && ci.Quantity == i.Quantity) ||
+            products[i.ProductId].Price != pre.Price ||
+            products[i.ProductId].WeightKg != pre.WeightKg ||
+            products[i.ProductId].HeightCm != pre.HeightCm ||
+            products[i.ProductId].WidthCm != pre.WidthCm ||
+            products[i.ProductId].LengthCm != pre.LengthCm))
+            return new(ReserveOrderOutcome.Conflict, null);
         var total = cart.Items.Sum(i => products[i.ProductId].Price * i.Quantity);
         if (total > 9999999999.99m || total + selected.Price > 9999999999.99m) return new(ReserveOrderOutcome.Conflict, null);
         var order = new Order { CartId = cart.Id, BuyerAccountId = userId, BuyerName = user.FullName.Trim(), BuyerEmail = user.Email!, BuyerPhone = user.PhoneNumber!.Trim(),
@@ -68,6 +89,15 @@ public sealed class CustomerOrderService(StoreDbContext db, IShippingProvider sh
         }
         return new(ReserveOrderOutcome.Created, order.Id);
     }
+
+    private static bool CartMatchesReview(ICollection<CartItem> cartItems, IReadOnlyList<OrderReviewItem> reviewedItems) =>
+        reviewedItems.Count == cartItems.Count &&
+        reviewedItems.Select(x => x.ProductId).Distinct().Count() == reviewedItems.Count &&
+        cartItems.All(i => reviewedItems.Any(r => r.ProductId == i.ProductId && r.Quantity == i.Quantity && r.UnitPrice == i.ReviewedUnitPrice));
+
+    private static bool ProductsValidForCart(ICollection<CartItem> cartItems, Dictionary<Guid, Product> products) =>
+        products.Count == cartItems.Select(x => x.ProductId).Distinct().Count() &&
+        cartItems.All(i => products.TryGetValue(i.ProductId, out var p) && p.Published && !p.Inactive && i.ReviewedUnitPrice == p.Price && p.Price > 0 && ProductPublicationPolicy.ValidReference(p.PriceSourceReference) && i.Quantity is >= 1 and <= 99 && p.WidthCm is > 0 && p.HeightCm is > 0 && p.LengthCm is > 0 && p.WeightKg is > 0);
 }
 
 public sealed record OrderReviewItem(Guid ProductId, int Quantity, decimal UnitPrice);
