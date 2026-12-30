@@ -21,7 +21,7 @@ export function SearchBox() {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const response = await fetch(`/api/v1/part-types?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal });
+        const response = await fetch(`/api/v1/catalog-items?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal });
         if (!response.ok) throw new Error("Busca indisponível");
         const data = await response.json() as { items: Suggestion[] };
         if (controller.signal.aborted) return;

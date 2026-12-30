@@ -115,3 +115,22 @@ it("keeps the parts visible when loading groups fails", async () => {
   expect(screen.getByText("Filtro")).toBeTruthy();
   expect(screen.getByText("Não foi possível carregar os grupos.")).toBeTruthy();
 });
+
+it("forwards vehicle filters to catalog queries and preserves them in pagination", async () => {
+  catalogMocks.getProducts.mockResolvedValue({ items: [{ id: "p1", name: "Amortecedor" }], total: 30, page: 1, pageSize: 24 });
+  catalogMocks.getPartTypes.mockResolvedValue({ items: [{ id: "1", name: "Amortecedor ref" }], total: 30, page: 1, pageSize: 24 });
+  render(await ProductsPage({ searchParams: Promise.resolve({ vehicleType: "carro", vehicleVersion: "v1", year: "2020" }) }));
+
+  const partQuery = catalogMocks.getPartTypes.mock.calls[0][0] as URLSearchParams;
+  expect(partQuery.get("vehicleType")).toBe("carro");
+
+  const productQuery = catalogMocks.getProducts.mock.calls[0][0] as URLSearchParams;
+  expect(productQuery.get("vehicleType")).toBe("carro");
+  expect(productQuery.get("vehicleVersion")).toBe("v1");
+  expect(productQuery.get("year")).toBe("2020");
+
+  expect(screen.getByRole("link", { name: "Próximos produtos" }).getAttribute("href"))
+    .toBe("/produtos?vehicleType=carro&vehicleVersion=v1&year=2020&produtosPagina=2#available-products-title");
+  expect(screen.getByRole("link", { name: "Próxima" }).getAttribute("href"))
+    .toBe("/produtos?vehicleType=carro&vehicleVersion=v1&year=2020&page=2#pecas-catalogadas");
+});

@@ -11,7 +11,7 @@ const apiUrl = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:5250";
 export async function SiteHeader() {
   let groups: PartGroup[] = [];
   try {
-    const response = await fetch(`${apiUrl}/api/v1/part-types/groups`, { next: { revalidate: 60 } });
+    const response = await fetch(`${apiUrl}/api/v1/catalog-items/groups`, { next: { revalidate: 60 } });
     if (response.ok) groups = await response.json() as PartGroup[];
   } catch { /* Keep the main catalog navigation available while the API recovers. */ }
   return <>
