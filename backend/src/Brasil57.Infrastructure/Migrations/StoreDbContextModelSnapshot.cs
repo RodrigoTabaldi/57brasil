@@ -337,11 +337,19 @@ namespace Brasil57.Infrastructure.Migrations
 
                     b.HasIndex("CartId");
 
+                    b.HasIndex("BuyerAccountId", "CreatedAt");
+
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("IdempotencyKey")
                         .IsUnique();
 
                     b.HasIndex("ProviderPaymentId")
                         .IsUnique();
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.HasIndex("SupplierStatus", "CreatedAt");
 
                     b.ToTable("Orders", t =>
                         {
