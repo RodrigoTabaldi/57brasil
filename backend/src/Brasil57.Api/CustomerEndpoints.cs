@@ -29,7 +29,7 @@ public static class CustomerEndpoints
         group.MapGet("/addresses", async (HttpContext c, UserManager<StoreUser> users, StoreDbContext db, CancellationToken ct) => {
             var user = await users.GetUserAsync(c.User); if (user is null) return Results.Unauthorized();
             c.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(await db.CustomerAddresses.AsNoTracking().Where(x => x.UserId == user.Id).OrderByDescending(x => x.IsDefault).ThenBy(x => x.Recipient).ToListAsync(ct));
+            return Results.Ok(await db.CustomerAddresses.AsNoTracking().Where(x => x.UserId == user.Id).OrderByDescending(x => x.IsDefault).ThenBy(x => x.Recipient).Take(50).ToListAsync(ct));
         }).RequireAuthorization();
         group.MapPost("/addresses", async (HttpContext c, AddressInput input, UserManager<StoreUser> users, StoreDbContext db, CancellationToken ct) => {
             if (!SameOrigin(c)) return Results.StatusCode(403);

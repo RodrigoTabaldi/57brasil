@@ -309,7 +309,7 @@ api.MapGet("/products/{slug}", async (string slug, StoreDbContext db, Cancellati
     var product = await CatalogQueries.Purchasable(db).Where(x => x.Slug == slug).Select(x => new { x.Id, x.Name, x.Slug, x.Sku, x.ManufacturerCode, x.ShortDescription, x.Description, Price = x.Price, Brand = x.Brand.Name, BrandSlug = x.Brand.Slug, Category = x.Category.Name, CategorySlug = x.Category.Slug, x.WeightKg, x.HeightCm, x.WidthCm, x.LengthCm, Images = x.Images.OrderBy(i => i.SortOrder).Select(i => new { i.Id, i.Url, i.AltText }).ToList() }).FirstOrDefaultAsync(ct);
     return product is null ? Results.NotFound() : Results.Ok(product);
 });
-api.MapGet("/products/{slug}/applications", async (string slug, StoreDbContext db, CancellationToken ct) => await db.ProductApplications.AsNoTracking().Where(x => x.Product.Slug == slug && x.Product.Published && x.Product.CompatibilitySourceReference != null).OrderBy(x => x.VehicleVersion.Model.Make.Name).ThenBy(x => x.VehicleVersion.Model.Name).Select(x => new { Make = x.VehicleVersion.Model.Make.Name, Model = x.VehicleVersion.Model.Name, Version = x.VehicleVersion.Name, x.StartYear, x.EndYear, x.Restriction }).ToListAsync(ct));
+api.MapGet("/products/{slug}/applications", async (string slug, StoreDbContext db, CancellationToken ct) => await db.ProductApplications.AsNoTracking().Where(x => x.Product.Slug == slug && x.Product.Published && x.Product.CompatibilitySourceReference != null).OrderBy(x => x.VehicleVersion.Model.Make.Name).ThenBy(x => x.VehicleVersion.Model.Name).Take(200).Select(x => new { Make = x.VehicleVersion.Model.Make.Name, Model = x.VehicleVersion.Model.Name, Version = x.VehicleVersion.Name, x.StartYear, x.EndYear, x.Restriction }).ToListAsync(ct));
 api.MapPost("/products/{slug}/shipping-quote", async (string slug, HttpContext context, ProductShippingQuoteRequest input, StoreDbContext db, IServiceProvider services, CancellationToken ct) => {
     if (!SameOrigin(context)) return Results.StatusCode(403);
     if (input.Cep is not { Length: 8 } || !input.Cep.All(char.IsDigit) || input.Quantity is < 1 or > 99)
@@ -433,6 +433,8 @@ api.MapPost("/cart/items", async (HttpContext context, AddCartItem input, StoreD
     var quantity = (item?.Quantity ?? 0) + input.Quantity;
     if (quantity > 99) return Results.Conflict(new { message = "Quantidade máxima excedida." });
     if (item is null) db.CartItems.Add(new CartItem { CartId = cart.Id, ProductId = input.ProductId, Quantity = quantity, ReviewedUnitPrice = CatalogQueries.HasVerifiedPrice(product) ? product.Price : null }); else item.Quantity = quantity;
+    var cutoff = DateTimeOffset.UtcNow.AddDays(-7);
+    await db.CartOperations.Where(x => x.UserId == userId.Value && x.CreatedAt < cutoff).ExecuteDeleteAsync(ct);
     db.CartOperations.Add(new CartOperation { UserId = userId.Value, Key = key, ProductId = input.ProductId, Quantity = input.Quantity });
     await db.SaveChangesAsync(ct);
     await transaction.CommitAsync(ct);
