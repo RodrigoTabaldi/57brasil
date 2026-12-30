@@ -19,17 +19,7 @@ const PHOTO_TOP = 290;
 const LOGO_WIDTH = 520;
 const FALLBACK_SOURCE = "/products/lanterna-traseira-padrao.svg";
 
-const NEEDS_PHOTO_UPGRADE = {
-  "/products/chevrolet-agile-09-13.jpg": "low_res_400x400_autoglass",
-  "/products/fiat-cronos.webp": "low_res_320x320",
-  "/products/fiat-fiorino.jpg": "low_res_611x475",
-  "/products/fiat-mobi.webp": "low_res_320x320",
-  "/products/nissan-frontier.webp": "low_res_320x320",
-  "/products/peugeot-206.webp": "low_res_320x320",
-  "/products/vw-polo.webp": "low_res_320x320",
-  "/products/vw-t-cross.jpg": "low_res_514x458",
-  "/products/universal-pradolux.webp": "low_res_500x493",
-};
+const NEEDS_PHOTO_UPGRADE = {};
 
 function slugify(value) {
   return String(value ?? "")

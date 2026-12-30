@@ -1,29 +1,19 @@
 {
-  "generatedAt": "2026-12-18T20:25:22.901Z",
+  "generatedAt": "2026-12-30T19:23:29.967Z",
   "totalProducts": 621,
   "totalVariants": 83,
-  "totalBytes": 14792120,
-  "needsUpgrade": {
-    "/products/chevrolet-agile-09-13.jpg": "low_res_400x400_autoglass",
-    "/products/fiat-cronos.webp": "low_res_320x320",
-    "/products/fiat-fiorino.jpg": "low_res_611x475",
-    "/products/fiat-mobi.webp": "low_res_320x320",
-    "/products/nissan-frontier.webp": "low_res_320x320",
-    "/products/peugeot-206.webp": "low_res_320x320",
-    "/products/vw-polo.webp": "low_res_320x320",
-    "/products/vw-t-cross.jpg": "low_res_514x458",
-    "/products/universal-pradolux.webp": "low_res_500x493"
-  },
+  "totalBytes": 15269606,
+  "needsUpgrade": {},
   "items": [
     {
       "file": "/products/v3/chevrolet-agile-09-13--chevrolet.webp",
       "source": "/products/chevrolet-agile-09-13.jpg",
       "vehicleMake": "Chevrolet",
       "products": 2,
-      "sourceSize": "400x400",
+      "sourceSize": "1035x1200",
       "outputSize": "1920x1920",
-      "bytes": 126184,
-      "flag": "low_res_400x400_autoglass"
+      "bytes": 238986,
+      "flag": null
     },
     {
       "file": "/products/v3/vw-amarok--volkswagen.webp",
@@ -150,10 +140,10 @@
       "source": "/products/fiat-cronos.webp",
       "vehicleMake": "Fiat",
       "products": 2,
-      "sourceSize": "320x320",
+      "sourceSize": "1000x1000",
       "outputSize": "1920x1920",
-      "bytes": 116156,
-      "flag": "low_res_320x320"
+      "bytes": 159586,
+      "flag": null
     },
     {
       "file": "/products/v3/chevrolet-cruze--chevrolet.webp",
@@ -280,10 +270,10 @@
       "source": "/products/fiat-fiorino.jpg",
       "vehicleMake": "Fiat",
       "products": 6,
-      "sourceSize": "611x475",
+      "sourceSize": "1200x1200",
       "outputSize": "1920x1920",
-      "bytes": 165686,
-      "flag": "low_res_611x475"
+      "bytes": 171854,
+      "flag": null
     },
     {
       "file": "/products/v3/vw-fox--volkswagen.webp",
@@ -300,10 +290,10 @@
       "source": "/products/nissan-frontier.webp",
       "vehicleMake": "Nissan",
       "products": 3,
-      "sourceSize": "320x320",
+      "sourceSize": "1000x1000",
       "outputSize": "1920x1920",
-      "bytes": 113422,
-      "flag": "low_res_320x320"
+      "bytes": 198406,
+      "flag": null
     },
     {
       "file": "/products/v3/vw-fusca--volkswagen.webp",
@@ -322,7 +312,7 @@
       "products": 12,
       "sourceSize": "800x600",
       "outputSize": "1920x1920",
-      "bytes": 53438,
+      "bytes": 52212,
       "flag": null
     },
     {
@@ -490,10 +480,10 @@
       "source": "/products/fiat-mobi.webp",
       "vehicleMake": "Fiat",
       "products": 2,
-      "sourceSize": "320x320",
+      "sourceSize": "1000x1000",
       "outputSize": "1920x1920",
-      "bytes": 115306,
-      "flag": "low_res_320x320"
+      "bytes": 189922,
+      "flag": null
     },
     {
       "file": "/products/v3/chevrolet-montana--chevrolet.webp",
@@ -630,20 +620,20 @@
       "source": "/products/peugeot-206.webp",
       "vehicleMake": "Peugeot",
       "products": 2,
-      "sourceSize": "320x320",
+      "sourceSize": "1000x1000",
       "outputSize": "1920x1920",
-      "bytes": 120136,
-      "flag": "low_res_320x320"
+      "bytes": 172896,
+      "flag": null
     },
     {
       "file": "/products/v3/vw-polo--volkswagen.webp",
       "source": "/products/vw-polo.webp",
       "vehicleMake": "Volkswagen",
       "products": 3,
-      "sourceSize": "320x320",
+      "sourceSize": "1000x1000",
       "outputSize": "1920x1920",
-      "bytes": 93800,
-      "flag": "low_res_320x320"
+      "bytes": 134256,
+      "flag": null
     },
     {
       "file": "/products/v3/chevrolet-prisma--chevrolet.webp",
@@ -780,10 +770,10 @@
       "source": "/products/vw-t-cross.jpg",
       "vehicleMake": "Volkswagen",
       "products": 2,
-      "sourceSize": "514x458",
+      "sourceSize": "1600x1600",
       "outputSize": "1920x1920",
-      "bytes": 196946,
-      "flag": "low_res_514x458"
+      "bytes": 248206,
+      "flag": null
     },
     {
       "file": "/products/v3/fiat-toro--fiat.webp",
@@ -800,10 +790,10 @@
       "source": "/products/universal-pradolux.webp",
       "vehicleMake": "Universal",
       "products": 7,
-      "sourceSize": "500x493",
+      "sourceSize": "1200x1200",
       "outputSize": "1920x1920",
-      "bytes": 190572,
-      "flag": "low_res_500x493"
+      "bytes": 202808,
+      "flag": null
     },
     {
       "file": "/products/v3/fiat-uno-g2--fiat.webp",
