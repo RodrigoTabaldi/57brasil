@@ -21,6 +21,9 @@ FROM pg_stat_user_indexes ORDER BY pg_relation_size(indexrelid) DESC LIMIT 50;
 SELECT application_name, state, sync_state, write_lag, flush_lag, replay_lag
 FROM pg_stat_replication;
 
+SELECT slot_name, slot_type, active, restart_lsn, wal_status
+FROM pg_replication_slots;
+
 SELECT status, last_msg_send_time, last_msg_receipt_time, latest_end_time
 FROM pg_stat_wal_receiver;
 
