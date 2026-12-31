@@ -8,4 +8,4 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     pg_basebackup -h db -U replicator -D "$PGDATA" -Fp -Xs -R
 fi
 chmod 700 "$PGDATA"
-exec postgres
+exec postgres "$@"

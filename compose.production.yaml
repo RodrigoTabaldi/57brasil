@@ -167,6 +167,19 @@ services:
     image: postgres:17-alpine
     user: postgres
     entrypoint: ["/bin/sh", "/replica.sh"]
+    command:
+      - -c
+      - hot_standby=on
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - random_page_cost=1.1
     environment:
       PGDATA: /var/lib/postgresql/data/pgdata
       PGPASSWORD: ${POSTGRES_REPLICATION_PASSWORD:?Defina POSTGRES_REPLICATION_PASSWORD}
