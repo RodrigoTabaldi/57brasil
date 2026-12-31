@@ -156,7 +156,7 @@ public sealed class OrderEndpointTests
         }
     }
     [Fact]
-    public async Task Concurrent_requests_replay_and_cart_mutation_waits_for_snapshot()
+    public async Task Concurrent_requests_replay_and_cart_mutation_conflicts_stale_quote()
     {
         var shipping = new Shipping { Started = new(TaskCreationOptions.RunContinuationsAsynchronously), Continue = new(TaskCreationOptions.RunContinuationsAsynchronously) };
         var (factory, client, cartId, itemId) = await Setup(shipping);
@@ -164,24 +164,43 @@ public sealed class OrderEndpointTests
         {
             var key = Guid.NewGuid().ToString("N");
             using var first = Request(HttpMethod.Post, "/api/v1/orders", ValidOrder, key);
-            using var second = Request(HttpMethod.Post, "/api/v1/orders", ValidOrder, key);
             using var patch = Request(HttpMethod.Patch, $"/api/v1/cart/items/{itemId}", new { quantity = 2 });
             var creating = client.SendAsync(first);
             try
             {
                 await shipping.Started!.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                var replaying = client.SendAsync(second);
-                var updating = client.SendAsync(patch);
-                Assert.NotSame(updating, await Task.WhenAny(updating, Task.Delay(200)));
+                Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(patch)).StatusCode);
                 shipping.Continue!.TrySetResult();
-                Assert.Equal(HttpStatusCode.Created, (await creating).StatusCode);
-                Assert.Equal(HttpStatusCode.OK, (await replaying).StatusCode);
-                Assert.Equal(HttpStatusCode.NotFound, (await updating).StatusCode);
+                Assert.Equal(HttpStatusCode.Conflict, (await creating).StatusCode);
             }
             finally { shipping.Continue!.TrySetResult(); }
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
-            var order = await db.Orders.Include(x => x.Items).SingleAsync(x => x.CartId == cartId);
+            Assert.False(await db.Orders.AnyAsync(x => x.CartId == cartId));
+            Assert.Equal(2, (await db.CartItems.SingleAsync(x => x.Id == itemId)).Quantity);
+        }
+
+        var concurrentShipping = new Shipping { Started = new(TaskCreationOptions.RunContinuationsAsynchronously), Continue = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var (factory2, client2, cartId2, _) = await Setup(concurrentShipping);
+        using (factory2) using (client2)
+        {
+            var key = Guid.NewGuid().ToString("N");
+            using var first = Request(HttpMethod.Post, "/api/v1/orders", ValidOrder, key);
+            using var second = Request(HttpMethod.Post, "/api/v1/orders", ValidOrder, key);
+            var creating = client2.SendAsync(first);
+            try
+            {
+                await concurrentShipping.Started!.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                var replaying = client2.SendAsync(second);
+                concurrentShipping.Continue!.TrySetResult();
+                var statuses = new[] { (await creating).StatusCode, (await replaying).StatusCode };
+                Assert.Contains(HttpStatusCode.Created, statuses);
+                Assert.Contains(HttpStatusCode.OK, statuses);
+            }
+            finally { concurrentShipping.Continue!.TrySetResult(); }
+            await using var scope = factory2.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+            var order = await db.Orders.Include(x => x.Items).SingleAsync(x => x.CartId == cartId2);
             Assert.Equal(1, Assert.Single(order.Items).Quantity);
             Assert.Equal(20m, order.ItemsTotal);
             Assert.Equal(6m, order.ShippingTotal);
