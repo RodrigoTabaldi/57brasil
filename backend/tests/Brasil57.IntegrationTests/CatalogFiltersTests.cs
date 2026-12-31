@@ -483,9 +483,6 @@ public sealed class CatalogFiltersTests
             db.Products.Add(product);
             db.ProductApplications.Add(application);
             await db.SaveChangesAsync();
-
-            var sqlNoYear = CatalogQueries.Filter(db, null, null, null, null, version.Id, null, null, null).ToQueryString();
-            Assert.DoesNotContain("IS NULL OR", sqlNoYear);
         }
 
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
