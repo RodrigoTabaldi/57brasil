@@ -95,8 +95,8 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
-    mem_limit: 512m
-    cpus: 1.0
+    mem_limit: 1g
+    cpus: 2.0
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
