@@ -20,12 +20,15 @@
       - ./infrastructure/caddy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
     depends_on:
       - storefront
+      - storefront-2
       - api-1
       - api-2
-  storefront:
+  storefront: &storefront
     build: ./apps/storefront
     environment:
       API_INTERNAL_URL: http://proxy
+  storefront-2:
+    <<: *storefront
   api-1: &api
     build: &api-build
       context: ./backend
