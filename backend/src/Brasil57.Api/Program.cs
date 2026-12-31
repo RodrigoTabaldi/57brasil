@@ -139,7 +139,7 @@ api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, Catalo
     var currentPage = Math.Clamp(page ?? 1, 1, 10000);
     async Task<CatalogDiscoveryPage> ReadCatalog(StoreDbContext db) {
     var query = db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5));
-    if (!string.IsNullOrWhiteSpace(q)) { var pattern = CatalogQueries.ContainsPattern(q); query = query.Where(x => EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Sku, pattern, "\\") || EF.Functions.ILike(x.Brand.Name, pattern, "\\") || (x.VehicleMake != null && EF.Functions.ILike(x.VehicleMake, pattern, "\\")) || (x.ManufacturerCode != null && EF.Functions.ILike(x.ManufacturerCode, pattern, "\\"))); }
+    if (!string.IsNullOrWhiteSpace(q)) { var term = q.Trim(); var pattern = CatalogQueries.ContainsPattern(term); query = query.Where(x => EF.Functions.ToTsVector("portuguese", x.Name + " " + x.Sku + " " + (x.ManufacturerCode ?? "") + " " + (x.VehicleMake ?? "") + " " + (x.ShortDescription ?? "") + " " + (x.Description ?? "")).Matches(EF.Functions.PlainToTsQuery("portuguese", term)) || EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Sku, pattern, "\\") || EF.Functions.ILike(x.Brand.Name, pattern, "\\") || (x.VehicleMake != null && EF.Functions.ILike(x.VehicleMake, pattern, "\\")) || (x.ManufacturerCode != null && EF.Functions.ILike(x.ManufacturerCode, pattern, "\\"))); }
     if (effectiveGroup == "suspensao-e-direcao") query = query.Where(x => x.Category.Slug == effectiveGroup || x.Category.Slug == "suspensao" || x.Category.Slug == "direcao" || (x.Category.Parent != null && (x.Category.Parent.Slug == effectiveGroup || x.Category.Parent.Slug == "suspensao" || x.Category.Parent.Slug == "direcao")));
     else if (effectiveGroup == "pneus-e-rodas") query = query.Where(x => x.Category.Slug == effectiveGroup || x.Category.Slug == "pneus" || (x.Category.Parent != null && (x.Category.Parent.Slug == effectiveGroup || x.Category.Parent.Slug == "pneus")));
     else if (!string.IsNullOrWhiteSpace(effectiveGroup)) query = query.Where(x => x.Category.Slug == effectiveGroup || (x.Category.Parent != null && x.Category.Parent.Slug == effectiveGroup));
@@ -205,7 +205,8 @@ api.MapGet("/part-types", async Task<IResult> (StoreDbContext db, string? q, str
         var term = q.Trim();
         var pattern = CatalogQueries.ContainsPattern(term);
         var normalized = PartTypeSeed.Slug(term);
-        query = query.Where(x => EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Group, pattern, "\\") ||
+        query = query.Where(x => EF.Functions.ToTsVector("portuguese", x.Name + " " + x.Group).Matches(EF.Functions.PlainToTsQuery("portuguese", term)) ||
+            EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Group, pattern, "\\") ||
             (normalized != "" && (x.Slug.Contains(normalized) || x.GroupSlug.Contains(normalized))));
     }
     if (!string.IsNullOrWhiteSpace(group)) query = query.Where(x => x.GroupSlug == group);

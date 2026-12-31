@@ -24,8 +24,13 @@ internal static class CatalogQueries
         var query = Purchasable(db);
         if (!string.IsNullOrWhiteSpace(q))
         {
-            var pattern = ContainsPattern(q);
-            query = query.Where(x => EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Sku, pattern, "\\") ||
+            var term = q.Trim();
+            var pattern = ContainsPattern(term);
+            query = query.Where(x =>
+                EF.Functions.ToTsVector("portuguese",
+                    x.Name + " " + x.Sku + " " + (x.ManufacturerCode ?? "") + " " + (x.VehicleMake ?? "") + " " + (x.ShortDescription ?? "") + " " + (x.Description ?? ""))
+                    .Matches(EF.Functions.PlainToTsQuery("portuguese", term)) ||
+                EF.Functions.ILike(x.Name, pattern, "\\") || EF.Functions.ILike(x.Sku, pattern, "\\") ||
                 (x.ManufacturerCode != null && EF.Functions.ILike(x.ManufacturerCode, pattern, "\\")) ||
                 (x.ShortDescription != null && EF.Functions.ILike(x.ShortDescription, pattern, "\\")) ||
                 (x.Description != null && EF.Functions.ILike(x.Description, pattern, "\\")) ||

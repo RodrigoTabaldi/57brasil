@@ -407,9 +407,9 @@ public sealed class CatalogFiltersTests
             Assert.True(hasTrgm);
 
             var indexes = await db.Database.SqlQueryRaw<string>(
-                "SELECT indexname AS \"Value\" FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('IX_Products_Name_Trgm', 'IX_Products_CatalogDiscovery', 'IX_Products_Purchasable', 'IX_ProductApplications_Version_Years_Product')")
+                "SELECT indexname AS \"Value\" FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('IX_Products_Name_Trgm', 'IX_Products_SearchVector_Pt', 'IX_PartTypes_SearchVector_Pt', 'IX_Products_CatalogDiscovery_OrderName', 'IX_Products_Purchasable_OrderName', 'IX_ProductApplications_Version_Years_Product')")
                 .ToListAsync();
-            Assert.Equal(4, indexes.Count);
+            Assert.Equal(6, indexes.Count);
 
             db.Products.AddRange(discoveryProduct, purchasableProduct);
             await db.SaveChangesAsync();
@@ -425,6 +425,11 @@ public sealed class CatalogFiltersTests
         Assert.NotNull(catalogByCode);
         Assert.Equal(1, catalogByCode.Total);
         Assert.Equal(discoveryProduct.Id, Assert.Single(catalogByCode.Items).Id);
+
+        var catalogStemmed = await client.GetFromJsonAsync<ProductPage>($"/api/v1/catalog-items?q=Lanternas {suffix}");
+        Assert.NotNull(catalogStemmed);
+        Assert.Equal(1, catalogStemmed.Total);
+        Assert.Equal(discoveryProduct.Id, Assert.Single(catalogStemmed.Items).Id);
 
         var productsByName = await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?q=Auxiliar {suffix}");
         Assert.NotNull(productsByName);
