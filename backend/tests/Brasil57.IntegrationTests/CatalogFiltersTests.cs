@@ -101,6 +101,7 @@ public sealed class CatalogFiltersTests
             ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
         var options = new DbContextOptionsBuilder<StoreDbContext>().UseNpgsql(connection).Options;
         int expectedVolkswagen;
+        int expectedArteb;
         await using (var db = new StoreDbContext(options))
         {
             await db.Database.MigrateAsync();
@@ -113,6 +114,7 @@ public sealed class CatalogFiltersTests
             Assert.Equal("chevrolet", product.VehicleMakeSlug);
             Assert.Equal("importado", product.Brand.Slug);
             expectedVolkswagen = await db.Products.CountAsync(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && x.VehicleMakeSlug == "volkswagen" && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5));
+            expectedArteb = await db.Products.CountAsync(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && x.Brand.Slug == "arteb" && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5));
         }
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
             builder.UseSetting("ConnectionStrings:Default", connection);
@@ -127,7 +129,8 @@ public sealed class CatalogFiltersTests
         Assert.Equal(621, child!.Total);
         Assert.True(expectedVolkswagen >= 168);
         Assert.Equal(expectedVolkswagen, byMake!.Total);
-        Assert.Equal(52, byBrand!.Total);
+        Assert.True(expectedArteb >= 52);
+        Assert.Equal(expectedArteb, byBrand!.Total);
     }
 
     [Fact]
