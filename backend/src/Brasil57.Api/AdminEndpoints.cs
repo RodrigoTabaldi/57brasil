@@ -83,7 +83,8 @@ public static partial class AdminEndpoints
         protectedAdmin.MapGet("/accounts", async (StoreDbContext db, string? q, int? page, CancellationToken ct) => {
             var currentPage = Math.Clamp(page ?? 1, 1, 100000);
             if (q?.Length > 120) return Results.BadRequest();
-            var query = db.Users.AsNoTracking().Where(x => q == null || EF.Functions.ILike(x.Email!, $"%{q}%") || EF.Functions.ILike(x.FullName, $"%{q}%"));
+            var pattern = string.IsNullOrWhiteSpace(q) ? null : CatalogQueries.ContainsPattern(q);
+            var query = db.Users.AsNoTracking().Where(x => pattern == null || (x.Email != null && EF.Functions.ILike(x.Email, pattern, "\\")) || EF.Functions.ILike(x.FullName, pattern, "\\"));
             return Results.Ok(new { total = await query.CountAsync(ct), page = currentPage, pageSize = 50,
                 items = await query.OrderBy(x => x.Email).ThenBy(x => x.Id).Skip((currentPage - 1) * 50).Take(50).Select(x => new { x.Id, x.FullName, x.Email, x.EmailConfirmed, x.LockoutEnd }).ToListAsync(ct) });
         });

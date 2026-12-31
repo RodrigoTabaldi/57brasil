@@ -363,6 +363,75 @@ public sealed class CatalogFiltersTests
         Assert.Equal(0, empty.Total);
     }
 
+    [Fact]
+    public async Task Trigram_and_catalog_query_indexes_exist_and_text_search_matches_catalog_and_products()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
+            ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
+        var options = new DbContextOptionsBuilder<StoreDbContext>().UseNpgsql(connection).Options;
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var category = new Category { Name = $"Iluminação {suffix}", Slug = $"ilum-{suffix}" };
+        var brand = new Brand { Name = $"MarcaTrgm {suffix}", Slug = $"marca-trgm-{suffix}" };
+        var discoveryProduct = new Product
+        {
+            Name = $"Lanterna Traseira Lado Direito {suffix}",
+            Slug = $"lanterna-dir-{suffix}",
+            Sku = $"57BR-TRGM-{suffix}",
+            ManufacturerCode = $"OEM-{suffix}",
+            Category = category,
+            Brand = brand,
+            CatalogVisible = true,
+            Inventory = new InventoryItem()
+        };
+        var purchasableProduct = new Product
+        {
+            Name = $"Farol Auxiliar {suffix}",
+            Slug = $"farol-aux-{suffix}",
+            Sku = $"PUB-TRGM-{suffix}",
+            Category = category,
+            Brand = brand,
+            Price = 149.90m,
+            PriceSourceReference = "Tabela verificada",
+            Published = true,
+            WeightKg = 1.2m,
+            HeightCm = 10,
+            WidthCm = 15,
+            LengthCm = 20,
+            Inventory = new InventoryItem { OnHand = 3 }
+        };
+
+        await using (var db = new StoreDbContext(options))
+        {
+            await db.Database.MigrateAsync();
+            var hasTrgm = await db.Database.SqlQueryRaw<int>("SELECT 1 AS \"Value\" FROM pg_extension WHERE extname = 'pg_trgm'").AnyAsync();
+            Assert.True(hasTrgm);
+
+            var indexes = await db.Database.SqlQueryRaw<string>(
+                "SELECT indexname AS \"Value\" FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('IX_Products_Name_Trgm', 'IX_Products_CatalogDiscovery', 'IX_Products_Purchasable', 'IX_ProductApplications_Version_Years_Product')")
+                .ToListAsync();
+            Assert.Equal(4, indexes.Count);
+
+            db.Products.AddRange(discoveryProduct, purchasableProduct);
+            await db.SaveChangesAsync();
+        }
+
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.UseSetting("ConnectionStrings:Default", connection);
+            builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-trgm-{suffix}"));
+        });
+        using var client = factory.CreateClient();
+
+        var catalogByCode = await client.GetFromJsonAsync<ProductPage>($"/api/v1/catalog-items?q=OEM-{suffix}&side=direito");
+        Assert.NotNull(catalogByCode);
+        Assert.Equal(1, catalogByCode.Total);
+        Assert.Equal(discoveryProduct.Id, Assert.Single(catalogByCode.Items).Id);
+
+        var productsByName = await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?q=Auxiliar {suffix}");
+        Assert.NotNull(productsByName);
+        Assert.Equal(1, productsByName.Total);
+        Assert.Equal(purchasableProduct.Id, Assert.Single(productsByName.Items).Id);
+    }
+
     private sealed record ProductPage(List<ProductItem> Items, int Total);
     private sealed record ProductItem(Guid Id, string? ImageUrl);
     private sealed record Facets(List<Facet> Categories, List<Facet> Brands);

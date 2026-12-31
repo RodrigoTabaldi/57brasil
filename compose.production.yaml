@@ -128,7 +128,24 @@ services:
     stop_grace_period: 30s
   db:
     image: postgres:17-alpine
-    command: ["postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=5"]
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=5
+      - -c
+      - wal_keep_size=256MB
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - random_page_cost=1.1
     environment:
       POSTGRES_DB: brasil57
       POSTGRES_USER: brasil57
