@@ -24,6 +24,7 @@
   respond 404
 }
 {$SITE_DOMAIN} {
+  encode zstd gzip
   header {
     Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options "nosniff"
@@ -32,11 +33,30 @@
     Permissions-Policy "camera=(), microphone=(), geolocation=()"
     -Server
   }
-  @privateApi path /api/v1/account/* /api/v1/admin/* /api/v1/cart*
-  header @privateApi Cache-Control "no-store"
-  @accountPage path /conta /conta/*
+  @nextStatic path /_next/static/*
+  header @nextStatic {
+    Cache-Control "public, max-age=31536000, immutable"
+    CDN-Cache-Control "public, max-age=31536000, immutable"
+  }
+  @publicAssets path /products/* /demo-products/* /demo-parts/* /banner-57brasil.png /hero-fleet.png /logo-57brasil-4k.png /catalog-oil.svg /favicon.ico /icon.svg /apple-icon.png
+  header @publicAssets {
+    Cache-Control "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
+    CDN-Cache-Control "public, max-age=604800, stale-while-revalidate=86400"
+  }
+  @publicCatalogApi path /api/v1/catalog-items* /api/v1/part-types* /api/v1/categories /api/v1/brands /api/v1/vehicles/*
+  header @publicCatalogApi {
+    Cache-Control "public, max-age=15, s-maxage=60, stale-while-revalidate=120"
+    CDN-Cache-Control "public, max-age=60, stale-while-revalidate=120"
+  }
+  @privateApi path /api/v1/account/* /api/v1/admin/* /api/v1/cart* /api/v1/orders* /api/v1/products* /api/v1/checkout/* /api/v1/*/purchase-requests*
+  header @privateApi {
+    Cache-Control "no-store"
+    CDN-Cache-Control "no-store"
+  }
+  @accountPage path /conta /conta/* /admin /admin/* /carrinho /carrinho/* /pedidos /pedidos/* /checkout /checkout/*
   header @accountPage {
     Cache-Control "no-store"
+    CDN-Cache-Control "no-store"
     Referrer-Policy "no-referrer"
   }
   log {

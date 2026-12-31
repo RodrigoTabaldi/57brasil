@@ -7,6 +7,8 @@ namespace Brasil57.Api;
 
 internal sealed record CategoryOption(Guid Id, string Name, string Slug, Guid? ParentId);
 internal sealed record BrandOption(Guid Id, string Name, string Slug);
+internal sealed record PartTypeGroupOption(string Name, string Slug, int Count);
+internal sealed record VehicleMakeOption(Guid Id, string Name);
 internal sealed record CatalogGroupOption(string Name, string Slug, int Count);
 internal sealed record CatalogCategoryOption(string Name, string Slug, string GroupSlug, int Count);
 internal sealed record CatalogDiscoveryItem(Guid Id, string Name, string Slug, string Group, string GroupSlug, string Category, string CategorySlug, string? ImageUrl, string Brand);
@@ -18,6 +20,8 @@ internal sealed class CatalogTaxonomyCache(IDistributedCache cache, ILogger<Cata
 {
     internal const string CategoriesKey = "catalog:categories:v1";
     internal const string BrandsKey = "catalog:brands:v1";
+    internal const string PartTypeGroupsKey = "catalog:part-type-groups:v1";
+    internal const string VehicleMakesKey = "catalog:vehicle-makes:v1";
     internal const string DiscoveryGroupsKey = "catalog:discovery-groups:v1";
     internal const string DiscoveryCategoriesKey = "catalog:discovery-categories:v1";
     internal const string DiscoveryBrandsKey = "catalog:discovery-brands:v1";

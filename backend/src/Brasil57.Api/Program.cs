@@ -215,9 +215,10 @@ api.MapGet("/part-types", async Task<IResult> (StoreDbContext db, string? q, str
         .Select(x => new { x.Id, x.Name, x.Slug, x.Group, x.GroupSlug, x.ImageUrl }).ToListAsync(ct);
     return Results.Ok(new { items, total, page = currentPage, pageSize = 24 });
 });
-api.MapGet("/part-types/groups", async (StoreDbContext db, CancellationToken ct) =>
-    await db.PartTypes.AsNoTracking().GroupBy(x => new { x.Group, x.GroupSlug })
-        .Select(x => new { Name = x.Key.Group, Slug = x.Key.GroupSlug, Count = x.Count() }).OrderBy(x => x.Name).ToListAsync(ct));
+api.MapGet("/part-types/groups", async (StoreDbContext db, CatalogTaxonomyCache cache, CancellationToken ct) =>
+    await cache.GetOrLoadAsync(CatalogTaxonomyCache.PartTypeGroupsKey,
+        () => db.PartTypes.AsNoTracking().GroupBy(x => new { x.Group, x.GroupSlug })
+            .Select(x => new PartTypeGroupOption(x.Key.Group, x.Key.GroupSlug, x.Count())).OrderBy(x => x.Name).ToListAsync(ct), ct));
 api.MapGet("/part-types/{slug}", async (string slug, StoreDbContext db, CancellationToken ct) =>
     await db.PartTypes.AsNoTracking().Where(x => x.Slug == slug)
         .Select(x => new { x.Id, x.Name, x.Slug, x.Group, x.GroupSlug, x.ImageUrl }).FirstOrDefaultAsync(ct) is { } type
@@ -259,7 +260,9 @@ if (webhookEnabled)
         return Results.Accepted();
     });
 }
-api.MapGet("/vehicles/makes", async (StoreDbContext db, CancellationToken ct) => await db.VehicleMakes.AsNoTracking().OrderBy(x => x.Name).Select(x => new { x.Id, x.Name }).ToListAsync(ct));
+api.MapGet("/vehicles/makes", async (StoreDbContext db, CatalogTaxonomyCache cache, CancellationToken ct) =>
+    await cache.GetOrLoadAsync(CatalogTaxonomyCache.VehicleMakesKey,
+        () => db.VehicleMakes.AsNoTracking().OrderBy(x => x.Name).Select(x => new VehicleMakeOption(x.Id, x.Name)).ToListAsync(ct), ct));
 api.MapGet("/vehicles/models", async (Guid makeId, StoreDbContext db, CancellationToken ct) => await db.VehicleModels.AsNoTracking().Where(x => x.MakeId == makeId).OrderBy(x => x.Name).Select(x => new { x.Id, x.Name }).ToListAsync(ct));
 api.MapGet("/vehicles/versions", async (Guid modelId, StoreDbContext db, CancellationToken ct) => await db.VehicleVersions.AsNoTracking().Where(x => x.ModelId == modelId).OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, x.StartYear, x.EndYear }).ToListAsync(ct));
 api.MapGet("/categories", async (StoreDbContext db, CatalogTaxonomyCache cache, CancellationToken ct) =>
