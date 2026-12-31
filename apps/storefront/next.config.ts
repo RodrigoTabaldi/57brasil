@@ -4,7 +4,7 @@ const cdnAssetPrefix = process.env.CDN_ASSET_PREFIX?.trim().replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  images: { unoptimized: true },
+  images: { formats: ["image/avif", "image/webp"] },
   ...(cdnAssetPrefix ? { assetPrefix: cdnAssetPrefix } : {}),
 };
 

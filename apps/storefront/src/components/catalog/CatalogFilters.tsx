@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Circle, Cog, Disc3, Filter, Grid2X2, Lightbulb, Search, Settings2, Zap, type LucideIcon } from "lucide-react";
 import type { ProductFacets } from "@/lib/catalog";
+import { CatalogFilterForm } from "@/components/catalog/CatalogFilterForm";
 
 const popularPartTypes = [
   { slug: "iluminacao", name: "Lanterna e iluminação", icon: Lightbulb },
@@ -64,7 +65,7 @@ export function CatalogFilters({ facets, query, category, brand, vehicleType, co
         </section>
       )}
       <section className="catalog-filter-section" aria-label="Refinar produtos">
-        <form className="catalog-filter-form catalog-filter-form-real" action="/#catalogo" method="get">
+        <CatalogFilterForm className="catalog-filter-form catalog-filter-form-real" action="/" hash="#catalogo">
           {vehicleType && <input type="hidden" name="tipo" value={vehicleType} />}
           <label className="catalog-search-field"><span>Nome ou código</span><span className="catalog-field-control"><Search size={19} aria-hidden="true" /><input key={query ?? ""} name="q" type="search" defaultValue={query ?? ""} placeholder="Ex.: lanterna gol g5…" autoComplete="off" /></span></label>
           <label className="catalog-price-field"><span>Tipo de peça</span><select key={category ?? ""} name="categoria" defaultValue={category ?? ""}><option value="">Todas as peças</option>{categoryOptions.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
@@ -75,7 +76,7 @@ export function CatalogFilters({ facets, query, category, brand, vehicleType, co
           )}
           {catalogItems && <label className="catalog-price-field"><span>Marca da peça</span><select key={brand ?? ""} name="marca" defaultValue={brand ?? ""} disabled={brands.length === 0}><option value="">Todas as marcas</option>{brands.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>}
           <button type="submit">Ver resultados</button>
-        </form>
+        </CatalogFilterForm>
       </section>
     </div>
     <div className="catalog-filter-footer">{count != null && <p className="catalog-filter-count" role="status">{count} {count === 1 ? "item encontrado" : "itens encontrados"}</p>}{(query || category || brand || make || vehicleType) && <Link href="/#catalogo">Limpar filtros</Link>}</div>

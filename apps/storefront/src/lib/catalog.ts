@@ -5,7 +5,7 @@ export type ProductDetail = ProductSummary & { manufacturerCode: string | null; 
 export type ProductPage = { items: ProductSummary[]; total: number; page: number; pageSize: number };
 export type ProductFacets = { categories: { slug: string; name: string; count: number }[]; brands: { slug: string; name: string; count: number }[] };
 export type PartType = { id: string; name: string; slug: string; group: string; groupSlug: string; imageUrl: string | null; sku?: string; manufacturerCode?: string; brand?: string; vehicleMake?: string | null; vehicleMakeSlug?: string | null; description?: string; shortDescription?: string };
-export type PartTypePage = { items: PartType[]; total: number; page: number; pageSize: number; vehicleTypeApplied?: string | null };
+export type PartTypePage = { items: PartType[]; total: number; page: number; pageSize: number; vehicleTypeApplied?: string | null; nextCursor?: string | null };
 export type PartTypeGroup = { name: string; slug: string; count: number };
 export type CatalogCategory = PartTypeGroup & { groupSlug: string };
 export function catalogItemImage(item: PartType): string | null {
@@ -15,7 +15,7 @@ export function catalogItemImage(item: PartType): string | null {
 }
 const baseUrl = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:5250";
 const API_TIMEOUT_MS = 5_000;
-const TAXONOMY_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 60_000;
+const TAXONOMY_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 15_000;
 const FACETS_TTL_MS = process.env.NODE_ENV === "test" ? 0 : 15_000;
 type CacheEntry<T> = { value: T; expiresAt: number };
 type CacheSlot<T> = { cache: CacheEntry<T> | null; inFlight: Promise<T> | null };
