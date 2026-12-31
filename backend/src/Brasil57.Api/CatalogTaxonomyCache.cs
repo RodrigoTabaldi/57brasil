@@ -12,7 +12,7 @@ internal sealed record VehicleMakeOption(Guid Id, string Name);
 internal sealed record CatalogGroupOption(string Name, string Slug, int Count);
 internal sealed record CatalogCategoryOption(string Name, string Slug, string GroupSlug, int Count);
 internal sealed record CatalogDiscoveryItem(Guid Id, string Name, string Slug, string Group, string GroupSlug, string Category, string CategorySlug, string? ImageUrl, string Brand);
-internal sealed record CatalogDiscoveryPage(List<CatalogDiscoveryItem> Items, int Total, int Page, int PageSize, string? VehicleTypeApplied);
+internal sealed record CatalogDiscoveryPage(List<CatalogDiscoveryItem> Items, int Total, int Page, int PageSize, string? VehicleTypeApplied, string? NextCursor = null);
 internal sealed record ProductFacetOption(string Slug, string Name, int Count);
 internal sealed record ProductFacetsResult(List<ProductFacetOption> Categories, List<ProductFacetOption> Brands);
 

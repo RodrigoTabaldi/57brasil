@@ -505,6 +505,52 @@ public sealed class CatalogFiltersTests
         Assert.Equal(0, outOfYear!.Total);
     }
 
+    [Fact]
+    public async Task Catalog_items_supports_keyset_cursor_pagination()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
+            ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
+        var options = new DbContextOptionsBuilder<StoreDbContext>().UseNpgsql(connection).Options;
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var category = new Category { Name = $"Suspensão {suffix}", Slug = $"susp-{suffix}" };
+        var brand = new Brand { Name = $"MarcaCur {suffix}", Slug = $"marca-cur-{suffix}" };
+        var products = Enumerable.Range(0, 26).Select(i => new Product
+        {
+            Name = $"Amortecedor {suffix} {i:00}",
+            Slug = $"amortecedor-{suffix}-{i}",
+            Sku = $"57BR-CUR-{suffix}-{i:00}",
+            Category = category,
+            Brand = brand,
+            CatalogVisible = true,
+            Inventory = new InventoryItem()
+        }).ToArray();
+
+        await using (var db = new StoreDbContext(options))
+        {
+            await db.Database.MigrateAsync();
+            db.Products.AddRange(products);
+            await db.SaveChangesAsync();
+        }
+
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.UseSetting("ConnectionStrings:Default", connection);
+            builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-cur-{suffix}"));
+        });
+        using var client = factory.CreateClient();
+
+        var first = await client.GetFromJsonAsync<CursorPage>($"/api/v1/catalog-items?brand={brand.Slug}");
+        Assert.NotNull(first);
+        Assert.Equal(26, first.Total);
+        Assert.Equal(24, first.Items.Count);
+        Assert.False(string.IsNullOrWhiteSpace(first.NextCursor));
+
+        var second = await client.GetFromJsonAsync<CursorPage>($"/api/v1/catalog-items?brand={brand.Slug}&cursor={Uri.EscapeDataString(first.NextCursor!)}");
+        Assert.NotNull(second);
+        Assert.Equal(2, second.Items.Count);
+        Assert.Null(second.NextCursor);
+    }
+
+    private sealed record CursorPage(List<ProductItem> Items, int Total, string? NextCursor);
     private sealed record ProductPage(List<ProductItem> Items, int Total);
     private sealed record ProductItem(Guid Id, string? ImageUrl);
     private sealed record Facets(List<Facet> Categories, List<Facet> Brands);

@@ -131,11 +131,30 @@ app.MapGet("/health/ready", async (StoreDbContext db, CancellationToken ct) => {
 app.MapAdmin();
 app.MapCustomers(app.Configuration);
 var api = app.MapGroup("/api/v1");
-api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, CatalogReadRouter router, CatalogTaxonomyCache cache, string? q, string? group, string? category, string? brand, string? make, string? vehicleType, string? side, string? sort, int? page, CancellationToken ct) => {
+api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, CatalogReadRouter router, CatalogTaxonomyCache cache, string? q, string? group, string? category, string? brand, string? make, string? vehicleType, string? side, string? sort, int? page, string? cursor, CancellationToken ct) => {
     var effectiveGroup = !string.IsNullOrWhiteSpace(group) ? group : category;
-    if (q?.Length is > 120 || effectiveGroup?.Length is > 120 || brand?.Length is > 140 || make?.Length is > 80) return Results.BadRequest();
+    if (q?.Length is > 120 || effectiveGroup?.Length is > 120 || brand?.Length is > 140 || make?.Length is > 80 || cursor?.Length is > 512) return Results.BadRequest();
     if (vehicleType is not (null or "carro" or "moto" or "caminhao")) return Results.BadRequest();
     if (side is not (null or "" or "direito" or "esquerdo" or "kit")) return Results.BadRequest();
+    string? cursorName = null;
+    string? cursorSku = null;
+    if (!string.IsNullOrWhiteSpace(cursor))
+    {
+        try
+        {
+            var decoded = Encoding.UTF8.GetString(Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlDecode(cursor));
+            if (sort == "sku") cursorSku = decoded;
+            else
+            {
+                var sep = decoded.IndexOf('\0');
+                if (sep <= 0) return Results.BadRequest();
+                cursorName = decoded[..sep];
+                cursorSku = decoded[(sep + 1)..];
+            }
+            if (string.IsNullOrEmpty(cursorSku)) return Results.BadRequest();
+        }
+        catch (FormatException) { return Results.BadRequest(); }
+    }
     var currentPage = Math.Clamp(page ?? 1, 1, 10000);
     async Task<CatalogDiscoveryPage> ReadCatalog(StoreDbContext db) {
     var query = db.Products.AsNoTracking().Where(x => x.CatalogVisible && !x.Inactive && x.Sku.StartsWith("57BR-") && (!x.Published || x.Price <= 0 || x.PriceSourceReference == null || x.PriceSourceReference.Trim().Length < 5));
@@ -149,16 +168,37 @@ api.MapGet("/catalog-items", async Task<IResult> (StoreDbContext primary, Catalo
     else if (side == "esquerdo") query = query.Where(x => EF.Functions.ILike(x.Name, "%Lado Esquerdo%", "\\") || EF.Functions.ILike(x.Name, "%Esquerda%", "\\"));
     else if (side == "kit") query = query.Where(x => EF.Functions.ILike(x.Name, "%Kit%", "\\") || EF.Functions.ILike(x.Name, "%Par %", "\\"));
     if (vehicleType is not null) query = query.Where(x => x.CompatibilitySourceReference != null && x.CompatibilitySourceReference.Trim().Length >= 5 && x.VehicleFamilies.Contains(vehicleType));
+    var ordered = sort == "sku" ? query.OrderBy(x => x.Sku) : query.OrderBy(x => x.Name).ThenBy(x => x.Sku);
+    if (cursorSku is not null)
+    {
+        var keyset = sort == "sku"
+            ? ordered.Where(x => string.Compare(x.Sku, cursorSku) > 0)
+            : ordered.Where(x => string.Compare(x.Name, cursorName!) > 0 || (x.Name == cursorName && string.Compare(x.Sku, cursorSku) > 0));
+        var rows = await keyset.Take(25).Select(x => new { Item = new CatalogDiscoveryItem(x.Id, x.Name, x.Slug, x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, x.Category.Name, x.Category.Slug, x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), x.Brand.Name), x.Sku }).ToListAsync(ct);
+        var hasMore = rows.Count > 24;
+        var pageRows = hasMore ? rows.Take(24).ToList() : rows;
+        var next = hasMore ? Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(sort == "sku" ? pageRows[^1].Sku : $"{pageRows[^1].Item.Name}\0{pageRows[^1].Sku}")) : null;
+        return new CatalogDiscoveryPage(pageRows.Select(r => r.Item).ToList(), -1, currentPage, 24, vehicleType, next);
+    }
+    if (currentPage == 1)
+    {
+        var rows = await ordered.Take(25).Select(x => new { Item = new CatalogDiscoveryItem(x.Id, x.Name, x.Slug, x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, x.Category.Name, x.Category.Slug, x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), x.Brand.Name), x.Sku }).ToListAsync(ct);
+        var hasMore = rows.Count > 24;
+        var pageRows = hasMore ? rows.Take(24).ToList() : rows;
+        var totalPage1 = hasMore ? await query.CountAsync(ct) : pageRows.Count;
+        var next = hasMore ? Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(sort == "sku" ? pageRows[^1].Sku : $"{pageRows[^1].Item.Name}\0{pageRows[^1].Sku}")) : null;
+        return new CatalogDiscoveryPage(pageRows.Select(r => r.Item).ToList(), totalPage1, 1, 24, vehicleType, next);
+    }
     var total = await query.CountAsync(ct);
     if ((currentPage - 1) * 24 >= total) return new CatalogDiscoveryPage([], total, currentPage, 24, vehicleType);
-    var ordered = sort == "sku" ? query.OrderBy(x => x.Sku) : query.OrderBy(x => x.Name).ThenBy(x => x.Sku);
-    var items = await ordered.Skip((currentPage - 1) * 24).Take(24).Select(x => new CatalogDiscoveryItem(x.Id, x.Name, x.Slug, x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, x.Category.Name, x.Category.Slug, x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), x.Brand.Name)).ToListAsync(ct);
-    return new CatalogDiscoveryPage(items, total, currentPage, 24, vehicleType);
+    var pagedRows = await ordered.Skip((currentPage - 1) * 24).Take(24).Select(x => new { Item = new CatalogDiscoveryItem(x.Id, x.Name, x.Slug, x.Category.Parent != null ? x.Category.Parent.Name : x.Category.Name, x.Category.Parent != null ? x.Category.Parent.Slug : x.Category.Slug, x.Category.Name, x.Category.Slug, x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(), x.Brand.Name), x.Sku }).ToListAsync(ct);
+    var nextPaged = currentPage * 24 < total && pagedRows.Count > 0 ? Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(sort == "sku" ? pagedRows[^1].Sku : $"{pagedRows[^1].Item.Name}\0{pagedRows[^1].Sku}")) : null;
+    return new CatalogDiscoveryPage(pagedRows.Select(r => r.Item).ToList(), total, currentPage, 24, vehicleType, nextPaged);
     }
     // Compatibility claims require current verified data.
     if (vehicleType is not null) return Results.Ok(await ReadCatalog(primary));
-    // Evita poluir Redis/RAM com buscas textuais arbitrárias ou paginação profunda de baixa reutilização.
-    if (!string.IsNullOrWhiteSpace(q) || currentPage > 20) return Results.Ok(await router.ReadAsync(ReadCatalog, ct));
+    // Evita poluir Redis/RAM com buscas textuais arbitrárias, cursor ou paginação profunda de baixa reutilização.
+    if (!string.IsNullOrWhiteSpace(q) || !string.IsNullOrWhiteSpace(cursor) || currentPage > 20) return Results.Ok(await router.ReadAsync(ReadCatalog, ct));
     var cacheKey = CatalogTaxonomyCache.DiscoveryPageKey(null, effectiveGroup, brand, make, currentPage, side, sort);
     return Results.Ok(await cache.GetOrLoadAsync(cacheKey, () => router.ReadAsync(ReadCatalog, ct), ct, TimeSpan.FromSeconds(5)));
 });
@@ -279,14 +319,22 @@ api.MapGet("/products", async Task<IResult> (StoreDbContext primary, string? q, 
     var currentPage = Math.Clamp(page ?? 1, 1, 10000);
     { var db = primary;
         var query = CatalogQueries.Filter(db, q, category, brand, vehicleType, vehicleVersion, year, minPrice, maxPrice);
-        var total = await query.CountAsync(ct);
-        if ((currentPage - 1) * 24 >= total) return Results.Ok(new { items = Array.Empty<object>(), total, page = currentPage, pageSize = 24 });
         var ordered = sort switch {
             "price_asc" => query.OrderBy(x => x.Price),
             "price_desc" => query.OrderByDescending(x => x.Price),
             "newest" => query.OrderByDescending(x => x.CreatedAt),
             _ => query.OrderBy(x => x.Name)
         };
+        if (currentPage == 1)
+        {
+            var firstRows = await ordered.ThenBy(x => x.Id).Take(25).Select(x => new { x.Id, x.Name, x.Slug, x.Sku, Price = x.Price, Brand = x.Brand.Name, Category = x.Category.Name, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault() }).ToListAsync(ct);
+            var hasMore = firstRows.Count > 24;
+            var itemsPage1 = hasMore ? firstRows.Take(24).ToList() : firstRows;
+            var totalPage1 = hasMore ? await query.CountAsync(ct) : itemsPage1.Count;
+            return Results.Ok(new { items = itemsPage1, total = totalPage1, page = 1, pageSize = 24 });
+        }
+        var total = await query.CountAsync(ct);
+        if ((currentPage - 1) * 24 >= total) return Results.Ok(new { items = Array.Empty<object>(), total, page = currentPage, pageSize = 24 });
         var items = await ordered.ThenBy(x => x.Id).Skip((currentPage - 1) * 24).Take(24).Select(x => new { x.Id, x.Name, x.Slug, x.Sku, Price = x.Price, Brand = x.Brand.Name, Category = x.Category.Name, ImageUrl = x.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault() }).ToListAsync(ct);
         return Results.Ok(new { items, total, page = currentPage, pageSize = 24 });
     }
