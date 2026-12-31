@@ -437,6 +437,74 @@ public sealed class CatalogFiltersTests
         Assert.Equal(purchasableProduct.Id, Assert.Single(productsByName.Items).Id);
     }
 
+    [Fact]
+    public async Task Vehicle_version_and_year_filter_uses_product_applications_without_year_null_or()
+    {
+        var connection = Environment.GetEnvironmentVariable("BRASIL57_TEST_DATABASE")
+            ?? throw new InvalidOperationException("Defina BRASIL57_TEST_DATABASE para um PostgreSQL descartável.");
+        var options = new DbContextOptionsBuilder<StoreDbContext>().UseNpgsql(connection).Options;
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var category = new Category { Name = $"Freio {suffix}", Slug = $"freio-{suffix}" };
+        var brand = new Brand { Name = $"MarcaApp {suffix}", Slug = $"marca-app-{suffix}" };
+        var make = new VehicleMake { Name = $"Montadora {suffix}" };
+        var model = new VehicleModel { Make = make, Name = $"Modelo {suffix}" };
+        var version = new VehicleVersion { Model = model, Name = $"1.0 {suffix}", StartYear = 2015, EndYear = 2022 };
+        var product = new Product
+        {
+            Name = $"Pastilha {suffix}",
+            Slug = $"pastilha-{suffix}",
+            Sku = $"APP-{suffix}",
+            Category = category,
+            Brand = brand,
+            Price = 99.90m,
+            PriceSourceReference = "Tabela verificada",
+            CompatibilitySourceReference = "Catálogo fabricante",
+            Published = true,
+            WeightKg = 1m,
+            HeightCm = 5,
+            WidthCm = 10,
+            LengthCm = 15,
+            Inventory = new InventoryItem { OnHand = 2 }
+        };
+        var application = new ProductApplication
+        {
+            Product = product,
+            VehicleVersion = version,
+            StartYear = 2016,
+            EndYear = 2020
+        };
+
+        await using (var db = new StoreDbContext(options))
+        {
+            await db.Database.MigrateAsync();
+            db.VehicleMakes.Add(make);
+            db.VehicleModels.Add(model);
+            db.VehicleVersions.Add(version);
+            db.Products.Add(product);
+            db.ProductApplications.Add(application);
+            await db.SaveChangesAsync();
+
+            var sqlNoYear = CatalogQueries.Filter(db, null, null, null, null, version.Id, null, null, null).ToQueryString();
+            Assert.DoesNotContain("IS NULL OR", sqlNoYear);
+        }
+
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => {
+            builder.UseSetting("ConnectionStrings:Default", connection);
+            builder.UseSetting("DataProtection:KeyPath", Path.Combine(Path.GetTempPath(), $"brasil57-app-{suffix}"));
+        });
+        using var client = factory.CreateClient();
+
+        var matchWithoutYear = await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?vehicleVersion={version.Id}");
+        Assert.Equal(1, matchWithoutYear!.Total);
+        Assert.Equal(product.Id, Assert.Single(matchWithoutYear.Items).Id);
+
+        var matchInYear = await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?vehicleVersion={version.Id}&year=2018");
+        Assert.Equal(1, matchInYear!.Total);
+
+        var outOfYear = await client.GetFromJsonAsync<ProductPage>($"/api/v1/products?vehicleVersion={version.Id}&year=2023");
+        Assert.Equal(0, outOfYear!.Total);
+    }
+
     private sealed record ProductPage(List<ProductItem> Items, int Total);
     private sealed record ProductItem(Guid Id, string? ImageUrl);
     private sealed record Facets(List<Facet> Categories, List<Facet> Brands);
